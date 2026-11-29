@@ -22,8 +22,8 @@
 
 | Platform | Status |
 | --- | --- |
-| 🐧 Linux x86-64 | Verified with Antigravity App 2.35.0 on Zorin/GNOME Wayland |
-| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | **Experimental**; community-verified version 2.35.0 on Windows 11 |
+| 🐧 Linux x86-64 | Verified with Antigravity App 2.36.0 on Zorin/GNOME Wayland |
+| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | **Experimental** with Antigravity App 2.36.0 |
 
 ## ✨ Features
 
