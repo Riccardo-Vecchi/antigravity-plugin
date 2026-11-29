@@ -70,6 +70,39 @@ function parseTranscriptContent(content) {
   let pendingTurnsAfterApi = 0;
   const blocks = [];
   const images = [];
+  const compactions = [];
+  const compactionByTurn = new Map();
+  const promptKeyCounts = new Map();
+  let lastTurnPromptKey = '';
+
+  function normalizeKey(str) {
+    return String(str || '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/[*`#_]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function recordCompaction(turnNum, promptKey) {
+    if (turnNum < 1) return;
+    const existing = compactionByTurn.get(turnNum);
+    if (existing) {
+      existing.count++;
+      return;
+    }
+    const entry = {
+      turn: turnNum,
+      count: 1,
+      promptKey: promptKey || '',
+      nextPromptKey: '',
+      responseTail: ''
+    };
+    compactionByTurn.set(turnNum, entry);
+    compactions.push(entry);
+  }
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line) continue;
@@ -79,7 +112,16 @@ function parseTranscriptContent(content) {
 
         turns++;
         pendingTurnsAfterApi++;
+        const reqMatch = obj.content?.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
         const rawPrompt = (obj.content || '').replace(/<[^>]+>/g, ' ').trim();
+        lastTurnPromptKey = normalizeKey(reqMatch ? reqMatch[1] : rawPrompt).slice(0, 40);
+        if (lastTurnPromptKey) {
+          promptKeyCounts.set(lastTurnPromptKey, (promptKeyCounts.get(lastTurnPromptKey) || 0) + 1);
+        }
+        const prevCompaction = compactionByTurn.get(turns - 1);
+        if (prevCompaction && !prevCompaction.nextPromptKey && lastTurnPromptKey) {
+          prevCompaction.nextPromptKey = lastTurnPromptKey;
+        }
         const promptSnippet = rawPrompt.slice(0, 80);
         const promptCode = (obj.content?.match(/```[\s\S]*?```/g) || []).reduce((acc, c) => acc + c.length, 0);
         const len = obj.content?.length || 0;
@@ -98,6 +140,9 @@ function parseTranscriptContent(content) {
             imageTokens += 258;
           }
         }
+
+      } else if (obj.type === 'CHECKPOINT') {
+        recordCompaction(turns, lastTurnPromptKey);
 
       } else if (obj.type === 'PLANNER_RESPONSE') {
         if (typeof obj.input_tokens === 'number' || typeof obj.output_tokens === 'number' || typeof obj.cache_read_tokens === 'number') {
@@ -120,7 +165,11 @@ function parseTranscriptContent(content) {
         let stepChars = 0;
         let stepCode = 0;
         if (obj.content) {
-
+          const activeCompaction = compactionByTurn.get(turns);
+          if (activeCompaction) {
+            const normTail = normalizeKey(obj.content.slice(-320)).slice(-40);
+            if (normTail) activeCompaction.responseTail = normTail;
+          }
           const respCode = (obj.content.match(/```[\s\S]*?```/g) || []).reduce((acc, c) => acc + c.length, 0);
           stepChars += obj.content.length;
           stepCode += respCode;
@@ -166,6 +215,11 @@ function parseTranscriptContent(content) {
     } catch {}
   }
 
+  for (const event of compactions) {
+    if (promptKeyCounts.get(event.promptKey) > 1) event.promptKey = '';
+    if (promptKeyCounts.get(event.nextPromptKey) > 1) event.nextPromptKey = '';
+  }
+
   return {
     turns,
     chars: totalChars,
@@ -181,6 +235,7 @@ function parseTranscriptContent(content) {
     pendingTurns: pendingTurnsAfterApi,
     blocks,
     images,
+    compactions,
   };
 }
 
@@ -230,6 +285,7 @@ function readTranscriptStats(conversationKey, options = {}) {
       blocks: parsed.blocks,
       images: parsed.images,
       documents: [],
+      compactions: parsed.compactions,
       updatedAt: Date.now()
     };
     transcriptCache.delete(fileToRead);
