@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Show transcript-confirmed compactions in the fallback Context Window and beside matching responses. Adapted from PR #11 by FrancescoMin.
+- Update the reviewed Cua Driver to 0.68.0 with pinned Linux and Windows release checksums.
+
+## 1.23.5
+
+- Restore custom project icons and remote badges in the expanded sidebar on Antigravity 2.35.0.
+- Show custom project icons and remote badges in conversation hover cards.
+
 ## 1.23.4
 
 - Select the Orchestrator master directly from its submenu. Use the composer slider to change effort.
