@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const paths = require('../common/platform-paths.cjs').getPaths();
 const { discover } = require('./installation.cjs');
-const { attachNative } = require('./native-attach.cjs');
+const { attachNative, ensureInspectorClosed } = require('./native-attach.cjs');
 const { nativePageTarget } = require('../common/cdp-connection.cjs');
 
 function socketPath() {
@@ -25,6 +25,7 @@ const sock = socketPath();
 let daemon = null,
   daemonExit = null,
   launching = null,
+  inspecting = null,
   server = null,
   stopping = false;
 
@@ -87,8 +88,45 @@ function cleanEnvironment() {
   return env;
 }
 
+function spawnApplication(data, inspect) {
+  const args = ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'];
+  if (inspect) args.push('--inspect=127.0.0.1:0');
+  const child = spawn(data.appExe, args, {
+    env: cleanEnvironment(),
+    stdio: ['ignore', 'ignore', inspect ? 'pipe' : 'ignore'],
+    detached: true,
+  });
+  child.on('error', (error) => log('Application launch failed: ' + error.code));
+  child.unref();
+  return child;
+}
+
+async function setupNativeInspector(child, data, endpoint) {
+  try {
+    await attachNative(endpoint, paths);
+    log('Native icon controller attached.');
+  } catch (error) {
+    log('Native icon setup unavailable: ' + error.message);
+  }
+  if (await ensureInspectorClosed(endpoint)) {
+    log('Main-process inspector closed.');
+    return;
+  }
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  log('Inspector cleanup failed; restarting Antigravity with the main-process inspector disabled.');
+  await new Promise((resolve) => {
+    const timer = setTimeout(() => child.kill('SIGKILL'), 1500);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    child.kill('SIGTERM');
+  });
+  if (!stopping) spawnApplication(data, false);
+}
+
 async function launch() {
-  if (launching) return launching;
+  if (launching || inspecting) return launching || inspecting;
   launching = (async () => {
     const data = await installation();
     if (await appRunning()) {
@@ -103,33 +141,22 @@ async function launch() {
       log('Focused existing Antigravity; no process was restarted.');
       return;
     }
-    const args = ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'];
-    if (data.nativeIconsSupported !== false) args.push('--inspect=127.0.0.1:0');
-    const child = spawn(data.appExe, args, {
-      env: cleanEnvironment(),
-      stdio: ['ignore', 'ignore', 'pipe'],
-      detached: true,
-    });
-    child.unref();
-    child.stderr.unref();
-    let attached = false,
-      buffer = '';
-    child.on('error', (error) => log('Application launch failed: ' + error.code));
-    child.stderr.on('data', async (chunk) => {
+    const child = spawnApplication(data, data.nativeIconsSupported !== false);
+    child.stderr?.unref();
+    let buffer = '';
+    function onInspectorOutput(chunk) {
       buffer = (buffer + chunk.toString()).slice(-12000);
       const match = buffer.match(
-        /Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/,
+        /Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/\S+)(?=\s)/,
       );
-      if (!match || attached) return;
-      attached = true;
-      try {
-        await attachNative(match[1], paths);
-        log('Native icon controller attached; inspector cleanup scheduled.');
-      } catch (error) {
-        log('Native icon setup unavailable: ' + error.message);
-      }
-    });
-    child.stderr.on('error', () => {});
+      if (!match) return;
+      child.stderr.off('data', onInspectorOutput);
+      inspecting = setupNativeInspector(child, data, match[1])
+        .catch((error) => log('Inspector cleanup failed: ' + error.message))
+        .finally(() => { inspecting = null; });
+    }
+    child.stderr?.on('data', onInspectorOutput);
+    child.stderr?.on('error', () => {});
     await new Promise((resolve) => {
       child.once('spawn', resolve);
       child.once('error', resolve);

@@ -1,8 +1,9 @@
 'use strict';
 const path = require('node:path');
 const crypto = require('node:crypto');
+const net = require('node:net');
 const { iconPath } = require('../common/icon-path.cjs');
-const { connect } = require('../common/cdp-connection.cjs');
+const { connect, loopbackSocket } = require('../common/cdp-connection.cjs');
 const { installNativeController } = require('./native-controller.cjs');
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -67,14 +68,46 @@ async function attachNative(endpoint, paths) {
       throw Error('Could not attach the native icon controller.');
     return result.result.value;
   } finally {
-    await client
-      .call('Runtime.evaluate', {
-        expression: `clearTimeout(globalThis.__AGPAInspectorTimer__);setTimeout(()=>{process.mainModule.require('node:inspector').close();globalThis.__AGPAMacOSNativeIcons__?.markInspectorClosed();},100).unref();true`,
-        returnByValue: true,
-      })
-      .catch(() => {});
+    await scheduleInspectorClose(client).catch(() => {});
     client.close();
   }
 }
 
-module.exports = { attachNative };
+async function scheduleInspectorClose(client) {
+  const result = await client.call('Runtime.evaluate', {
+    expression: `(()=>{const inspector=process.mainModule.require('node:inspector');setTimeout(()=>{inspector.close();globalThis.__AGPAMacOSNativeIcons__?.markInspectorClosed();},100).unref();clearTimeout(globalThis.__AGPAInspectorTimer__);return true;})()`,
+    returnByValue: true,
+  });
+  if (result.result?.value !== true) throw Error('Could not schedule inspector cleanup.');
+}
+
+function inspectorClosed(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: '127.0.0.1', port });
+    socket.setTimeout(500, () => socket.destroy());
+    socket.once('connect', () => socket.destroy());
+    socket.once('error', (error) => resolve(error.code === 'ECONNREFUSED'));
+    socket.once('close', () => resolve(false));
+  });
+}
+
+async function ensureInspectorClosed(endpoint) {
+  const port = Number(new URL(loopbackSocket(endpoint)).port);
+  // The first connection may fail before the app receives its cleanup timer.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await pause(200);
+    if (await inspectorClosed(port)) return true;
+    let client;
+    try {
+      client = await connect(endpoint, { connectTimeout: 1000, requestTimeout: 1000 });
+      await scheduleInspectorClose(client);
+    } catch {
+    } finally {
+      client?.close();
+    }
+  }
+  await pause(200);
+  return inspectorClosed(port);
+}
+
+module.exports = { attachNative, ensureInspectorClosed };

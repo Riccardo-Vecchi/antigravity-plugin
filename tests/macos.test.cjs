@@ -811,11 +811,23 @@ exit 0
   assert.deepEqual(received, ['stop']);
 });
 
-test('macos/launcher.cjs --launch exits promptly when --watch is not yet running and launches app with debug flags', { skip: process.platform !== 'darwin' }, async (t) => {
-  const { execFile } = require('node:child_process');
-  const root = await makeTempDir(t, 'agpa-mac-launch-');
+async function launcherFixture(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agpa-mac-launch-'));
   const install = path.join(root, 'install');
   const configDir = path.join(root, 'Library/Application Support/antigravity-plugin');
+  const launcher = path.join(install, 'macos/launcher.cjs');
+  const pids = path.join(root, 'app-pids');
+  const env = { ...process.env, HOME: root, AGPA_APP_PROFILE: path.join(root, 'profile') };
+  t.after(async () => {
+    try {
+      execFileSync(process.execPath, [launcher, '--stop'], { env, timeout: 5000 });
+    } catch {}
+    const records = await fs.readFile(pids, 'utf8').catch(() => '');
+    for (const pid of records.trim().split('\n').filter(Boolean)) {
+      try { process.kill(Number(pid)); } catch {}
+    }
+    await fs.rm(root, { recursive: true, force: true });
+  });
   await fs.mkdir(path.join(install, 'macos'), { recursive: true });
   await fs.mkdir(path.join(install, 'common'), { recursive: true });
   await fs.mkdir(configDir, { recursive: true });
@@ -832,30 +844,28 @@ test('macos/launcher.cjs --launch exits promptly when --watch is not yet running
     await fs.copyFile(path.join(repoRoot, rel), path.join(install, rel));
   }
   await fs.writeFile(path.join(install, 'common/daemon.cjs'), 'setInterval(() => {}, 1000);\n');
-  const argsLog = path.join(root, 'app-args.log');
   const fakeApp = await makeFakeApp(root, 'Antigravity.app', 'com.google.antigravity');
-  await fs.writeFile(
-    fakeApp.exe,
-    `#!/bin/sh\necho "$*" >> ${JSON.stringify(argsLog)}\nexit 0\n`,
-    { mode: 0o755 },
-  );
   await fs.writeFile(
     path.join(configDir, 'installation.json'),
     JSON.stringify({ version: 1, appBundle: fakeApp.bundle, appExe: fakeApp.exe, nativeIconsSupported: true }),
   );
-  const env = { ...process.env, HOME: root, AGPA_APP_BUNDLE: fakeApp.bundle };
-  const launcherBin = path.join(install, 'macos/launcher.cjs');
-  t.after(() => {
-    if (!require('node:fs').existsSync(launcherBin)) return;
-    try {
-      execFileSync(process.execPath, [launcherBin, '--stop'], { env, timeout: 5000 });
-    } catch {}
-  });
+  return { root, install, configDir, launcher, pids, env, appExe: fakeApp.exe };
+}
+
+test('macos/launcher.cjs --launch exits promptly when --watch is not yet running and launches app with debug flags', { skip: process.platform !== 'darwin' }, async (t) => {
+  const { execFile } = require('node:child_process');
+  const { root, launcher, env, appExe } = await launcherFixture(t);
+  const argsLog = path.join(root, 'app-args.log');
+  await fs.writeFile(
+    appExe,
+    `#!/bin/sh\necho "$*" >> ${JSON.stringify(argsLog)}\nexit 0\n`,
+    { mode: 0o755 },
+  );
 
   await new Promise((resolve, reject) => {
     execFile(
       process.execPath,
-      [path.join(install, 'macos/launcher.cjs'), '--launch'],
+      [launcher, '--launch'],
       { env, timeout: 6000 },
       (err, stdout, stderr) => {
         if (err) return reject(Object.assign(err, { stdout, stderr }));
@@ -872,11 +882,72 @@ test('macos/launcher.cjs --launch exits promptly when --watch is not yet running
   }
   assert.match(launchedArgs, /--remote-debugging-port=0/);
   assert.match(launchedArgs, /--inspect=127\.0\.0\.1:0/);
+});
 
-  execFileSync(process.execPath, [path.join(install, 'macos/launcher.cjs'), '--stop'], {
-    env,
-    timeout: 5000,
-  });
+test('macOS launcher closes the main-process inspector when native attach fails', { skip: process.platform !== 'darwin' }, async (t) => {
+  const net = require('node:net');
+  const { setTimeout: pause } = require('node:timers/promises');
+  for (const failPermanently of [false, true]) {
+    const name = failPermanently ? 'relaunches with the inspector disabled' : 'cleans up with a new connection';
+    await t.test(name, async (t) => {
+      const { root, install, configDir, launcher, pids, env, appExe } = await launcherFixture(t);
+      const attempts = path.join(root, 'inspector-attempts');
+      const entry = path.join(root, 'app.cjs');
+      const transport = path.join(install, 'common/cdp-connection.cjs');
+      await fs.rename(transport, path.join(install, 'common/cdp-real.cjs'));
+      await fs.writeFile(transport, `
+const real = require('./cdp-real.cjs');
+let attempts = 0;
+module.exports = { ...real, async connect(endpoint, options) {
+  require('node:fs').appendFileSync(${JSON.stringify(attempts)}, new URL(endpoint).port + '\\n');
+  if (++attempts === 1 || ${failPermanently}) throw Error('Simulated inspector connection failure');
+  return real.connect(endpoint, options);
+}};
+`);
+      await fs.writeFile(entry, `
+require('node:fs').appendFileSync(${JSON.stringify(pids)}, process.pid + '\\n');
+setInterval(() => {}, 1000);
+`);
+      await fs.writeFile(appExe, `#!/bin/sh
+for arg in "$@"; do
+  case "$arg" in
+    --inspect=*) exec ${JSON.stringify(process.execPath)} "$arg" ${JSON.stringify(entry)} ;;
+  esac
+done
+exec ${JSON.stringify(process.execPath)} ${JSON.stringify(entry)}
+`, { mode: 0o755 });
+
+      execFileSync(process.execPath, [launcher, '--launch'], { env, timeout: 6000 });
+      const read = (file) => fs.readFile(file, 'utf8').catch(() => '');
+      const logFile = path.join(configDir, 'launcher.log');
+      const expectedLog = failPermanently ? /restarting Antigravity/ : /Main-process inspector closed/;
+      const expectedStarts = failPermanently ? 2 : 1;
+      let log, appPids;
+      const deadline = Date.now() + 8000;
+      do {
+        await pause(50);
+        log = await read(logFile);
+        appPids = (await read(pids)).trim().split('\n').filter(Boolean).map(Number);
+      } while (Date.now() < deadline && (!expectedLog.test(log) || appPids.length !== expectedStarts));
+      assert.match(log, /Simulated inspector connection failure/);
+      assert.match(log, expectedLog);
+      assert.equal(appPids.length, expectedStarts);
+      process.kill(appPids.at(-1), 0);
+      if (failPermanently) assert.throws(() => process.kill(appPids[0], 0), { code: 'ESRCH' });
+
+      const ports = (await read(attempts)).trim().split('\n').map(Number);
+      assert.equal(ports.length, failPermanently ? 4 : 2);
+      assert.ok(ports[0] > 0);
+      const errorCode = await new Promise((resolve) => {
+        const socket = net.connect({ host: '127.0.0.1', port: ports[0] });
+        socket.setTimeout(1000, () => socket.destroy());
+        socket.once('connect', () => socket.destroy());
+        socket.once('error', (error) => resolve(error.code));
+        socket.once('close', () => resolve(null));
+      });
+      assert.equal(errorCode, 'ECONNREFUSED');
+    });
+  }
 });
 
 test('macos/install.sh --launch completes with delayed launchd startup and stops hashed /tmp socket for long HOME paths', { skip: process.platform !== 'darwin' }, async (t) => {
@@ -982,5 +1053,3 @@ exit 0
     timeout: 5000,
   });
 });
-
-
