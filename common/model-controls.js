@@ -1,7 +1,7 @@
 /* Separate model/effort controls, delegating selection to native menu items. */
 (() => {
   "use strict";
-  const VERSION = "1.3.15";
+  const VERSION = "1.3.16";
   if (globalThis.__AGModelControls?.version === VERSION) return;
   globalThis.__AGModelControls?.destroy();
   const rules = globalThis.__AGPA_MODEL_CONTROLS__;
@@ -900,8 +900,9 @@
   [data-testid=model-selector-panel] [data-testid=model-selector-effort-group]+span.shrink-0:not(.rounded-full,[data-tooltip-id]):not(:has(*)),
   [data-agpa-native-model-row] [data-testid=model-selector-effort-group]+span{display:none!important}
   [data-testid=model-selector-panel] [role=menuitem]:has([data-testid=model-selector-effort-group]):not([data-agpa-keep-effort-chevron])
-  > span:has(> svg path[d^="M517.85-480l-184-184"]){display:none!important}
-  [data-testid=orchestrator-picker-row] > span:has(> svg path[d^="M517.85-480l-184-184"]),
+  > span:is(.opacity-50:has(>svg),:has(> svg path[d^="M517.85-480"])){display:none!important}
+  [data-testid=model-selector-orchestrator] > span:is(.opacity-50:has(>svg),:has(> svg path[d^="M517.85-480"])),
+  [data-testid=orchestrator-picker-row] > span:is(.opacity-50:has(>svg),:has(> svg path[d^="M517.85-480"])),
   [data-testid=orchestrator-picker-row] > span > span.shrink-0:not(:has(*)),
   :root:not([data-agpa-effort-bridge]) [role=menu]:has([data-testid=orchestrator-picker-effort]){
     display:none!important

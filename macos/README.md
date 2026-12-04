@@ -15,6 +15,12 @@ Subsequent launches: open **Antigravity (customized)** from `~/Applications` or 
 
 If the official app is installed in a custom location, set `AGPA_APP_BUNDLE=/path/to/Antigravity.app` (or `AGPA_APP_EXE`) before running `./macos/install.sh`.
 
+## Local files and updates
+
+Plugin code is installed in `~/.local/share/antigravity-plugin`. Preferences and status are kept in `~/Library/Application Support/antigravity-plugin`; the official application profile remains `~/Library/Application Support/Antigravity`. The embedded Gemini session is separate from other browser profiles.
+
+Use **Settings → Application → Plugin updates** for stable updates, or rerun `./macos/install.sh` from an updated checkout. The macOS package contains the shared runtime and macOS adapters; it preserves preferences and the official app. See the [update guide](../docs/UPDATES.md).
+
 ## Notes
 
 - **Dock and menu bar icons:** Launching via **Antigravity (customized)** enables `app.dock.setIcon` and the native menu bar tray icon to follow **Settings → Appearance → Application icon** (Antigravity, Gemini, or Dynamic).

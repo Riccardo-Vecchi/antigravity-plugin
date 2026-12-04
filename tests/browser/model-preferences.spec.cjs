@@ -6,7 +6,10 @@ const source = fs.readFileSync(
   path.join(__dirname, "../../common/model-ui.js"),
   "utf8",
 );
-const { providerFor } = require("../../common/model-preferences.cjs");
+const {
+  providerFor,
+  migrateOrchestrator,
+} = require("../../common/model-preferences.cjs");
 async function setup(page, includeOrchestrator = false) {
   await page.route("https://native.test/", (route) =>
     route.fulfill({
@@ -16,7 +19,7 @@ async function setup(page, includeOrchestrator = false) {
   );
   await page.goto("https://native.test/");
   await page.evaluate(
-    ({ provider, orchestrator }) => {
+    ({ provider, orchestrator, migrate }) => {
       const t = (key, p = {}) =>
         key.replace(/\{(\w+)\}/g, (_, key) => p[key] ?? `{${key}}`);
       globalThis.__AGPAI18n = {
@@ -30,6 +33,8 @@ async function setup(page, includeOrchestrator = false) {
       };
       globalThis.__AGPAProviderFor = (0, eval)(`(${provider})`);
       globalThis.__AGPAPermissionFor = () => null;
+      const migrateModels = (0, eval)(`(${migrate})`);
+      globalThis.__AGPAMigrateOrchestrator = migrateModels;
       const icon =
         "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='7' fill='orange'/%3E%3C/svg%3E";
       globalThis.__AGPA_LAB_ICONS__ = {
@@ -38,10 +43,13 @@ async function setup(page, includeOrchestrator = false) {
         openai: icon,
         orchestrator,
       };
-      const prefs = { version: 1, models: {} };
+      let prefs = { version: 1, models: {} };
       globalThis.__agpaModelPreferences = (payload) => {
         const { requestId, name, field, value } = JSON.parse(payload);
-        if (field === "seenAnnouncements")
+        if (field === "migrateOrchestrator") {
+          prefs = migrateModels(prefs);
+          globalThis.fixture.migrations++;
+        } else if (field === "seenAnnouncements")
           prefs.seenAnnouncements = [
             ...new Set([...(prefs.seenAnnouncements || []), ...value]),
           ];
@@ -64,7 +72,14 @@ async function setup(page, includeOrchestrator = false) {
       const trigger = document.querySelector(
         "[data-testid=model-selector-trigger]",
       );
-      globalThis.fixture = { changes: 0 };
+      globalThis.fixture = {
+        changes: 0,
+        migrations: 0,
+        setPreferences(next) {
+          prefs = structuredClone(next);
+          globalThis.__AGModelUI.setPreferences(next);
+        },
+      };
       trigger.onclick = () => {
         const host = document.querySelector("#host");
         if (host.firstChild) {
@@ -110,6 +125,7 @@ async function setup(page, includeOrchestrator = false) {
     },
     {
       provider: providerFor.toString(),
+      migrate: migrateOrchestrator.toString(),
       orchestrator: includeOrchestrator
         ? "data:image/svg+xml;base64," +
           fs
@@ -465,6 +481,112 @@ test("the native Orchestrator hierarchy keeps its master and effort options sele
   await expect(
     trigger.locator('[data-agpa-icon="orchestrator"]'),
   ).toBeVisible();
+});
+
+test("current Orchestrator keeps one master symbol and migrates its legacy shortcut into Manage models", async ({
+  page,
+}) => {
+  await setup(page, true);
+  const trigger = page.getByTestId("model-selector-trigger");
+  await trigger.click();
+  await page.evaluate(() => {
+    globalThis.fixture.setPreferences({
+      version: 1,
+      models: {
+        "Orchestrator (Neon)": {
+          favorite: false,
+          hidden: false,
+          shortcut: "Ctrl+Alt+O",
+        },
+      },
+      order: ["Gemini Fixture", "Orchestrator (Neon)"],
+    });
+    const trigger = document.querySelector(
+      "[data-testid=model-selector-trigger]",
+    );
+    const native = trigger.onclick;
+    trigger.onclick = () => {
+      native();
+      const rows = document.querySelector(".rows");
+      if (!rows) return;
+      rows
+        .querySelector('[data-model-label="Orchestrator (Argon)"]')
+        .closest("[role=menuitem]")
+        .remove();
+      const row = document.createElement("div");
+      row.role = "menuitem";
+      row.dataset.testid = "model-selector-orchestrator";
+      row.dataset.modelLabel = "Orchestrator";
+      row.innerHTML =
+        '<span class="flex"><span data-icon style="width:14px;height:14px;display:inline-block"></span><span>Orchestrator</span><span data-testid="model-selector-orchestrator-model">Gemini 4 Neon High</span></span>';
+      rows.append(row);
+      row.onclick = () => {
+        globalThis.fixture.changes++;
+        trigger.innerHTML =
+          '<span data-icon style="width:14px;height:14px;display:inline-block"></span><span>Orchestrator<span>Gemini 4 Neon High</span></span>';
+        trigger.click();
+      };
+    };
+    trigger.click();
+    trigger.click();
+  });
+  const row = page.getByTestId("model-selector-orchestrator");
+  await expect(row.locator("[data-agpa-icon=orchestrator]")).toBeVisible();
+  await expect(
+    row.locator("[data-agpa-orchestrator-master][data-agpa-element=Ne]"),
+  ).toBeVisible();
+  await expect(row.locator("[data-icon]")).toBeHidden();
+  await expect(row.locator("[data-agpa-icon=google]")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          globalThis.__AGModelUI.status().preferences.models.Orchestrator
+            ?.shortcut,
+      ),
+    )
+    .toBe("Ctrl+Alt+O");
+  await expect
+    .poll(() => page.evaluate(() => globalThis.fixture.migrations))
+    .toBe(1);
+  expect(
+    await page.evaluate(() =>
+      globalThis.__AGModelUI.nameForShortcut("Ctrl+Alt+O"),
+    ),
+  ).toBe("Orchestrator");
+  await page
+    .getByRole("button", { name: "Manage models", exact: true })
+    .click();
+  const setting = page.getByRole("combobox", {
+    name: "Shortcut for Orchestrator",
+    exact: true,
+  });
+  await expect(setting).toHaveValue("Ctrl+Alt+O");
+  await expect(
+    page.getByText("Orchestrator (Neon) is unavailable."),
+  ).toHaveCount(0);
+  await expect(
+    setting.locator("..").locator("[data-agpa-orchestrator-master]"),
+  ).toHaveCount(1);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await trigger.click();
+  await page.getByTestId("model-selector-orchestrator").click();
+  await expect(
+    trigger.locator("[data-agpa-orchestrator-master][data-agpa-element=Ne]"),
+  ).toBeVisible();
+  await expect(trigger.locator("[data-icon]")).toBeHidden();
+  await trigger
+    .locator(":scope > span:not([data-agpa-model-ui]):not([data-icon]) > span")
+    .evaluate((e) => (e.textContent = "Claude Opus 5.5 Medium"));
+  await expect(trigger.locator("[data-agpa-orchestrator-master]")).toHaveCount(
+    1,
+  );
+  await expect(
+    trigger.locator("[data-agpa-orchestrator-master]"),
+  ).toHaveAttribute("title", "Claude Opus 5.5 Medium");
+  await expect(trigger.locator("[data-agpa-element]")).toHaveCount(0);
+  await page.evaluate(() => globalThis.__AGModelUI.destroy());
+  await expect(trigger.locator("[data-icon]")).toBeVisible();
 });
 
 test("Automations decorates its native picker and portaled options without reordering them", async ({

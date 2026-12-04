@@ -16,7 +16,7 @@ and Playwright configuration in Git; generated reports and local state stay igno
 
 Use temporary browser profiles and fixture documents. Never commit account data,
 local settings, transcripts, captures of personal content, or driver binaries.
-Keep Linux and Windows adapters separate from shared code. Include regression
+Keep Linux, Windows and macOS adapters separate from shared code. Include regression
 tests for changed behavior and describe any platform checks you could not run.
 
 See [Development](docs/DEVELOPMENT.md) for architecture, lifecycle rules and

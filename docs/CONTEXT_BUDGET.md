@@ -25,4 +25,4 @@ An optional **Compact context** action prepares `/compact` in the native editor;
 
 ## ✅ Verification
 
-Regression checks cover global counter preservation, legacy per-turn data removal, empty-chat visibility, native context handoff, the position before the model selector, popup breakdowns and responsive placement. Linux is verified interactively; browser fixtures do not constitute a Windows OS test.
+Regression checks cover global counter preservation, legacy per-turn data removal, empty-chat visibility, native context handoff, the position before the model selector, popup breakdowns and responsive placement. Linux is verified interactively and Windows desktop testing is community-provided; browser fixtures do not constitute Windows or macOS OS tests.

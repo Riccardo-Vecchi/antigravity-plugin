@@ -254,6 +254,83 @@ test("customized remote projects retain a cloud badge across sidebar, selectors,
   await expect(page.locator("[data-agpa-remote-badge]")).toHaveCount(0);
   await expect(page.locator(".agpa-project-icon")).toHaveCount(1);
 });
+test("project settings reuse the custom folder icon and restore native icons for ambiguous or unrelated folders", async ({
+  page,
+}) => {
+  await setup(page, false, true);
+  await page.evaluate(() => {
+    const dialog = document.createElement("div");
+    dialog.role = "dialog";
+    dialog.innerHTML =
+      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div><div class="p-6"><h2>Demo</h2><section id="folders"></section></div>';
+    document.body.append(dialog);
+    for (const name of ["Demo/", "another-folder/"]) {
+      const row = document.createElement("div");
+      row.className = "flex";
+      row.innerHTML =
+        '<div class="flex shrink-0"><svg data-native-folder width="16" height="16"><path d="M1 1h2"/></svg></div><div><span class="truncate" data-tooltip-id="folder"></span></div>';
+      row.querySelector("span").textContent = name;
+      dialog.querySelector("#folders").append(row);
+    }
+    globalThis.__AGPA_SETTINGS_PROJECT_STYLES__ = {
+      projects: {
+        "project-a": { kind: "icon", icon: "flask", color: "#ff83c2" },
+      },
+    };
+  });
+  await page.evaluate(
+    fs.readFileSync(path.join(root, "common/settings-navigation.js"), "utf8"),
+  );
+  const rows = page.locator("#folders > div");
+  await expect(
+    rows.first().locator("[data-agpa-project-folder-icon]"),
+  ).toBeVisible();
+  await expect(rows.first().locator("[data-agpa-remote-badge]")).toBeVisible();
+  await expect(rows.first().locator("[data-native-folder]")).toBeHidden();
+  await expect(rows.last().locator("[data-native-folder]")).toBeVisible();
+  await expect(
+    rows.last().locator("[data-agpa-project-folder-icon]"),
+  ).toHaveCount(0);
+  await page.evaluate(() =>
+    globalThis.__AGSettingsNavigation.setProjectStyles({
+      projects: {
+        "project-a": { kind: "emoji", emoji: "🎮", color: "#b17afb" },
+      },
+    }),
+  );
+  await expect(
+    rows.first().locator("[data-agpa-project-folder-icon]"),
+  ).toContainText("🎮");
+  await page.evaluate(() =>
+    document
+      .querySelector("#folders")
+      .append(
+        document.querySelector("#folders").firstElementChild.cloneNode(true),
+      ),
+  );
+  await expect(page.locator("[data-agpa-project-folder-icon]")).toHaveCount(0);
+  await expect(rows.first().locator("[data-native-folder]")).toBeVisible();
+  await page.evaluate(() =>
+    document.querySelector("#folders").lastElementChild.remove(),
+  );
+  await expect(page.locator("[data-agpa-project-folder-icon]")).toHaveCount(1);
+  await page.evaluate(() =>
+    globalThis.__AGSettingsNavigation.setProjectStyles({ projects: {} }),
+  );
+  await expect(page.locator("[data-agpa-project-folder-icon]")).toHaveCount(0);
+  await expect(rows.first().locator("[data-native-folder]")).toBeVisible();
+  await page.evaluate(() =>
+    globalThis.__AGSettingsNavigation.setProjectStyles({
+      projects: {
+        "project-a": { kind: "icon", icon: "flask", color: "#ff83c2" },
+      },
+    }),
+  );
+  await expect(page.locator("[data-agpa-project-folder-icon]")).toHaveCount(1);
+  await page.evaluate(() => globalThis.__AGSettingsNavigation.destroy());
+  await expect(rows.first().locator("[data-native-folder]")).toBeVisible();
+});
+
 test("local cloud artwork never implies remote execution, and clearing remote customization restores native clouds", async ({
   page,
 }) => {

@@ -9,7 +9,7 @@
 [![Version 1.23.5](https://img.shields.io/badge/version-1.23.5-blue)](CHANGELOG.md)
 [![Checks](https://github.com/Riccardo-Vecchi/antigravity-plugin/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Riccardo-Vecchi/antigravity-plugin/actions/workflows/checks.yml)
 [![Linux verified](https://img.shields.io/badge/Linux-verified-brightgreen)](docs/CONFIGURATION.md)
-[![Windows experimental](https://img.shields.io/badge/Windows-experimental-orange)](windows/README.md)
+[![Windows supported](https://img.shields.io/badge/Windows-supported-brightgreen)](windows/README.md)
 [![Unofficial](https://img.shields.io/badge/Google-unofficial-lightgrey)](NOTICE.md)
 [![License 0BSD](https://img.shields.io/badge/license-0BSD-blue)](LICENSE)
 
@@ -23,7 +23,7 @@
 | Platform | Status |
 | --- | --- |
 | 🐧 Linux x86-64 | Verified with Antigravity App 2.38.0 on Zorin/GNOME Wayland |
-| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | **Experimental** with Antigravity App 2.38.0; desktop verification remains community-provided |
+| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | Community-tested with Antigravity App 2.38.0; ongoing Windows desktop testing |
 | 🍎 macOS (Apple Silicon & Intel) | **Experimental**; contributor-verified on Apple Silicon with Antigravity App 2.36.0, including inspector cleanup after a failed connection. Intel and end-to-end Computer Use permissions need hardware testing |
 
 ## ✨ Features
@@ -118,7 +118,7 @@ Open **Antigravity (customized)** from `~/Applications` or Spotlight for subsequ
 
 **Computer use:** open **Settings → Computer use** and enable it. Reuses saved access, or starts with **Entire desktop** on first setup; choose **Selected apps** to limit access. When disabled, only its activation controls remain visible. Works with the native Antigravity agent. On GNOME/Wayland, first setup may require a Linux logout/login. [Setup and troubleshooting](docs/COMPUTER_USE.md).
 
-**External browser:** enable it in **Settings → Browser → External browser**, choose your browser and follow the remote-debugging instructions. On Windows, paste the address shown in Settings into your browser. Click **Connect browser** once remote debugging is active, then approve the connection prompt. No extension, folder copying or tab-by-tab sharing. Verified with **Brave on Linux**. Chrome is supported by the upstream tools; Edge, Chromium, Vivaldi and Opera are offered when detected, but have not been verified end to end with this integration. The new Windows browser connection also needs community testing. [Setup](docs/BROWSER_USE.md).
+**External browser:** enable it in **Settings → Browser → External browser**, choose your browser and follow the remote-debugging instructions. On Windows and macOS, paste the address shown in Settings into your browser. Click **Connect browser** once remote debugging is active, then approve the connection prompt. No extension, folder copying or tab-by-tab sharing. Verified with **Brave on Linux**; Windows testing is community-provided. Chrome is supported by the upstream tools; Edge, Chromium, Vivaldi and Opera are offered when detected, with compatibility depending on the browser's DevTools implementation. macOS support remains experimental. [Setup](docs/BROWSER_USE.md).
 
 **Shortcuts** lets you record, save, reset or disable the view-switch shortcut. **Appearance** contains app-icon choices; **Application → Startup** contains launch behavior; **Application → Plugin updates** contains update controls and the plugin enable/disable switch.
 

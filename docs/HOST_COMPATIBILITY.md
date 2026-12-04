@@ -1,6 +1,15 @@
 # Antigravity host compatibility
 
-Compatibility audit for plugin 1.17.0 on Linux, 4 November 2026.
+Compatibility notes for Linux, Windows and macOS, with dated verification records below.
+
+## Antigravity 2.38.0 — 4 December 2026
+
+- Reuse official provider icons, add Gemini element badges and retain a dedicated Orchestrator icon. Orchestrator shows one symbol for its chosen master and no empty native icon slot.
+- Hide duplicate effort labels and chevrons in the picker while retaining native model/master selection and the separate composer slider.
+- Recognize the current single Orchestrator catalog entry. Migrate legacy master-specific model preferences and shortcuts when that entry is available; older catalogs retain their original keys.
+- Prefer the native Context and quota indicator, including its click breakdown. The estimated meter remains a fallback when the native indicator is unavailable.
+- Apply project appearance to the matching folder in project Settings, preserving unrelated or ambiguous folders and restoring native icons when customization is removed.
+- Linux 2.38.0 has local UI verification; Windows 2.38.0 has ongoing community desktop testing. macOS remains experimental, with contributor verification on Apple Silicon 2.36.0 and Linux/macOS CI coverage. Intel and the full macOS Computer Use permission/input flow still require hardware testing.
 
 ## Antigravity 2.33.0 repair — 18 November 2026
 

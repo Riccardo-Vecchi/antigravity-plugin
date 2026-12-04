@@ -1,8 +1,8 @@
-# <img src="../assets/logos/windows.svg" width="24" alt="Windows"> Windows installation (experimental)
+# <img src="../assets/logos/windows.svg" width="24" alt="Windows"> Windows installation
 
-This is the Windows companion for Antigravity Plugin. The interface code is shared with Linux. Google's application, ASAR resources, security fuses, account data, and conversation databases are not patched.
+This is the Windows companion for Antigravity Plugin. The interface code is shared with Linux and macOS. Google's application, ASAR resources, security fuses, account data, and conversation databases are not patched.
 
-**Status:** installation, Start Menu shortcut, application launch and removal were verified by a Windows 11 user with Antigravity 2.27.0 and Windows PowerShell 5.1 (PR #1). Broader desktop and browser automation verification remains pending; Windows support is experimental.
+**Status:** community-tested on Windows 11 with Antigravity **2.38.0**, with ongoing desktop testing reported by the repository owner. Windows is a supported platform. The original installer and shortcut verification used Windows PowerShell 5.1 (PR #1).
 
 ## Requirements
 
@@ -13,7 +13,7 @@ This is the Windows companion for Antigravity Plugin. The interface code is shar
 
 The installer accepts unsigned builds because the official Windows 2.27.0 executable was reported as `NotSigned`. When a signature is present, it must be valid and identify Google LLC. An unsigned executable cannot be authenticated by that check: download the base app only from Google. The installer also checks the runtime capabilities used by the companion. A future Google build can disable those capabilities; the installer will report the incompatibility instead of modifying the executable or its security settings.
 
-The community-tested installation baseline is Antigravity 2.27.0. Newer app builds must pass the runtime checks.
+The current community-tested baseline is Antigravity 2.38.0. Newer app builds must pass the runtime checks.
 
 ## Install and launch
 
@@ -91,13 +91,13 @@ This restores the native icon choice, removes the companion's owned Start-menu s
 
 | Check | Result |
 | --- | --- |
-| Shared code and adapter tests | Tests run on Linux in CI, including Windows path/state behavior, native-controller validation/restoration, and real loopback inspector attachment/closure in a Node fixture |
+| Shared code and adapter tests | Tests run on Linux and macOS in CI, including Windows path/state behavior, native-controller validation/restoration, and real loopback inspector attachment/closure in a Node fixture |
 | PowerShell syntax | PowerShell scripts are syntax-checked by Linux CI; this does not execute Windows APIs |
 | Linux regression | Linux helper upgrades preserve project styles, preferences and the official AppImage. Earlier live checks preserved the Gemini guest and passed compatibility |
 | Windows laboratory | A separate clean Windows 11 VM reached the desktop; this establishes the test environment only |
-| Actual Windows application integration | **Not yet verified**: installer execution under Windows PowerShell 5.1, native window/tray icons, pinned shortcuts, sign-in autostart, and authenticated application workflows |
+| Actual Windows application integration | Community-tested with Antigravity 2.38.0, with ongoing Windows desktop testing; CI does not execute Windows APIs |
 
-Windows desktop testing was deliberately limited for this revision. The automated tests use fixtures for Windows APIs; they are not a claim that the taskbar, tray, or autostart already passed a live Windows check. No Microsoft or Google account data is included in the repository.
+Windows desktop validation is community-provided. Automated checks use fixtures for Windows APIs; target-specific taskbar, tray and autostart behavior should be reported with the Windows and Antigravity versions. No Microsoft or Google account data is included in the repository.
 
 ## 🖱️ Computer use
 
@@ -107,4 +107,4 @@ Open **Settings → Computer use** for optional Cua Driver installation, entire-
 
 Computer use already has a Windows x64 adapter, official driver/UI Automation helper extraction, and the shared MCP bridge, scope controls, wizard and settings. The enable switch, red removal button and activity indicators use that shared interface; they do not require a separate Windows UI implementation.
 
-A source review alone cannot establish live reliability for Windows applications, elevated windows, display scaling, multiple monitors or interactive/locked/remote sessions. These remain target-system validation questions. No Windows runtime tests or VM runs were performed for this revision; Windows computer use remains **experimental**, not production-verified.
+A source review alone cannot establish live reliability for every Windows application, elevated window, display scaling configuration, multiple monitors or locked/remote session. Community desktop testing and automated adapter checks complement each other; app-specific input restrictions still depend on the target Windows session.

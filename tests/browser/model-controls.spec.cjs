@@ -53,7 +53,9 @@ test("model rows hide the effort suffix at insertion, before any hover or submen
     info.textContent = "Notice";
     group.after(summary, info);
     const arrow = document.createElement("span");
-    arrow.innerHTML = '<svg><path d="M517.85-480l-184-184"/></svg>';
+    arrow.className = "opacity-50";
+    arrow.innerHTML =
+      '<svg><path d="M517.85-480L354.92-642.92q-8.31-8.31"/></svg>';
     group.closest("[role=menuitem]").append(arrow);
     return {
       arrow: arrow.checkVisibility(),
@@ -82,6 +84,9 @@ test("Orchestrator master rows select directly and the slider owns effort", asyn
   await trigger.evaluate((trigger) => {
     const label = trigger.querySelector(":scope > span");
     label.firstChild.textContent = "Orchestrator";
+    const placeholder = document.createElement("span");
+    placeholder.dataset.icon = "";
+    trigger.prepend(placeholder);
     const summary = label.lastElementChild;
     summary.textContent = " Claude Opus 5.5 High";
     const makeMenu = (owner) => {
@@ -156,7 +161,7 @@ test("Orchestrator master rows select directly and the slider owns effort", asyn
             );
             master.dataset.modelBase = name;
             master.innerHTML =
-              '<span><span></span><span class="shrink-0">Medium</span></span><span><svg width="12" height="12"><path d="M517.85-480l-184-184"/></svg></span>';
+              '<span><span></span><span class="shrink-0">Medium</span></span><span class="opacity-50"><svg width="12" height="12"><path d="M517.85-480L354.92-642.92q-8.31-8.31"/></svg></span>';
             master.firstElementChild.firstElementChild.textContent = name;
             master.onmouseenter = () => {
               const submenu = makeMenu(master);
@@ -182,7 +187,7 @@ test("Orchestrator master rows select directly and the slider owns effort", asyn
   });
   await trigger.click();
   const rootArrow = page.getByTestId("orchestrator-chevron");
-  await expect(rootArrow).toBeVisible();
+  await expect(rootArrow).toBeHidden();
   await rootArrow.locator("..").press("ArrowRight");
   const claude = page
     .getByTestId("orchestrator-picker-row")

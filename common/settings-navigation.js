@@ -1,7 +1,7 @@
 /* Small, reversible additions to the native Settings navigation. */
 (() => {
  'use strict';
- const VERSION = '1.3.0';
+ const VERSION = '1.3.1';
  if (globalThis.__AGSettingsNavigation?.version === VERSION) return;
  globalThis.__AGSettingsNavigation?.destroy();
  const i18n = globalThis.__AGPAI18n;
@@ -54,6 +54,7 @@
   [data-agpa-settings-icon]{flex-shrink:0;opacity:.85;margin-right:3px}
   [data-testid^=settings-nav-item-]:not(.bg-sidebar-secondary)>[data-agpa-settings-icon]:not([data-project-style]){color:var(--secondary-foreground,#9d9d9d)}
   [data-agpa-native-settings-hidden]{display:none!important}
+  [data-agpa-project-folder-native]{display:none!important}
   [data-agpa-external-browser]{border-top:1px solid var(--border,#38383c);padding-top:18px;margin-top:4px}
   [data-agpa-external-browser]>h3{font:inherit;font-weight:600;margin:0 0 12px}
   [data-agpa-cu-nav-wrapper][hidden]{display:none!important}
@@ -86,6 +87,33 @@
   for (const [id,nav] of navigations) nav.setAttribute('aria-current', active === id ? 'page' : 'false');
   notifyPage();
  }
+ function projectVisual(project,appearance,signature) {
+  const visual = document.createElement('span'); visual.setAttribute('data-agpa-settings-icon', '');visual.setAttribute('aria-hidden', 'true');visual.setAttribute('data-project-style', signature);
+  Object.assign(visual.style, {display:'inline-flex',alignItems:'center',justifyContent:'center',width:'16px',height:'16px',fontSize:'16px',lineHeight:'1',color:appearance?.color || 'inherit'});
+  if (appearance?.kind === 'emoji') visual.textContent = appearance.emoji;
+  else visual.append(globalThis.__AGProjectPresentation?.svg(appearance?.icon || (project?.remote ? 'cloud' : 'folder'),16) || icon('folder'));
+  globalThis.__AGProjectPresentation?.remoteBadge(visual,!!appearance&&project?.remote);
+  return visual;
+ }
+ function decorateProjectFolder() {
+  const presentation=globalThis.__AGProjectPresentation;
+  const heading=[...dialog.querySelectorAll('div.p-6 h2')].find(h=>h.getClientRects().length&&presentation?.byName(h.textContent.trim()));
+  const project=heading&&presentation.byName(heading.textContent.trim());
+  const appearance=project&&projectStyles.projects?.[project.id];
+  const labels=appearance?[...heading.closest('div.p-6').querySelectorAll('span.truncate[data-tooltip-id]')].filter(label=>!label.childElementCount&&label.textContent.trim().replace(/[\\/]$/,'')===project.name):[];
+  // A project may contain unrelated folders or duplicate basenames. Only the
+  // single folder matching its unambiguous project identity gets that icon.
+  const native=labels.length===1&&labels[0].parentElement.parentElement.querySelector(':scope > div.shrink-0 > svg:not([data-agpa-settings-icon])');
+  for(const old of dialog.querySelectorAll('[data-agpa-project-folder-native]'))if(old!==native)old.removeAttribute('data-agpa-project-folder-native');
+  for(const old of dialog.querySelectorAll('[data-agpa-project-folder-icon]'))if(!native||old.parentElement!==native.parentElement)old.remove();
+  if(!native)return;
+  native.setAttribute('data-agpa-project-folder-native','');
+  const signature=JSON.stringify([project.id,project.remote,appearance]);
+  const previous=native.parentElement.querySelector('[data-agpa-project-folder-icon]');
+  if(previous?.getAttribute('data-project-style')===signature)return;
+  const visual=projectVisual(project,appearance,signature);visual.setAttribute('data-agpa-project-folder-icon','');
+  previous?previous.replaceWith(visual):native.parentElement.append(visual);
+ }
  function apply() {
   if (stopped) return;
   const app = document.querySelector('[data-testid=settings-nav-item-App]');
@@ -106,13 +134,10 @@
    const signature = JSON.stringify([project?.id, project?.remote, appearance]);
    const previous = button.querySelector('[data-agpa-settings-icon]');
    if (previous?.getAttribute('data-project-style') === signature) {globalThis.__AGProjectPresentation?.remoteBadge(previous,!!appearance&&project?.remote);continue;}
-   const visual = document.createElement('span'); visual.setAttribute('data-agpa-settings-icon', '');visual.setAttribute('aria-hidden', 'true');visual.setAttribute('data-project-style', signature);
-   Object.assign(visual.style, {display:'inline-flex',alignItems:'center',justifyContent:'center',width:'16px',height:'16px',fontSize:'16px',lineHeight:'1',color:appearance?.color || 'inherit'});
-   if (appearance?.kind === 'emoji') visual.textContent = appearance.emoji;
-   else visual.append(globalThis.__AGProjectPresentation?.svg(appearance?.icon || (project?.remote ? 'cloud' : 'folder'),16) || icon('folder'));
-   globalThis.__AGProjectPresentation?.remoteBadge(visual,!!appearance&&project?.remote);
+   const visual = projectVisual(project,appearance,signature);
    previous ? previous.replaceWith(visual) : button.prepend(visual);
   }
+  decorateProjectFolder();
   const browserNav = dialog.querySelector('[data-testid=settings-nav-item-Browser]');
   const browserLabel = browserNav?.querySelector(':scope > span:not([data-agpa-settings-icon])')?.textContent.trim();
   const browserAnchor = browserNav && (dialog.querySelector('[data-testid=builtin-browser-download-dir-row],[data-testid=clear-browser-history-button]') ||
@@ -172,6 +197,6 @@
  globalThis.__AGSettingsNavigation = {version: VERSION, getPage(key='computer') {if(key==='browser' && browserSection?.isConnected)return browserSection;return pages.get(key)?.isConnected ? pages.get(key).firstElementChild : null;}, isOpen: (key='computer') => active === key || (key==='browser' && browserIsVisible()),
   setProjectStyles(next) {projectStyles = next || {projects:{}};schedule();},
   open(key='computer') {apply(); setActive(key);}, icon,
-  destroy() {browserSection?.remove();browserSection=null;setActive(false); stopped = true; observer.disconnect(); document.removeEventListener('click', onClick, true);window.removeEventListener('agpa:project-presentation',schedule); for(const page of pages.values())page.remove();for(const navigation of navigations.values())navigation.parentElement?.remove(); projectButton?.remove(); for (const e of document.querySelectorAll('[data-agpa-settings-icon]')) e.remove(); for (const e of document.querySelectorAll('[data-agpa-projects-heading],[data-agpa-projects-group]')) {e.removeAttribute('data-agpa-projects-heading');e.removeAttribute('data-agpa-projects-group');e.removeAttribute('data-collapsed');} style.remove(); delete globalThis.__AGSettingsNavigation;}};
+  destroy() {browserSection?.remove();browserSection=null;setActive(false); stopped = true; observer.disconnect(); document.removeEventListener('click', onClick, true);window.removeEventListener('agpa:project-presentation',schedule); for(const page of pages.values())page.remove();for(const navigation of navigations.values())navigation.parentElement?.remove(); projectButton?.remove(); for (const e of document.querySelectorAll('[data-agpa-project-folder-native]')) e.removeAttribute('data-agpa-project-folder-native'); for (const e of document.querySelectorAll('[data-agpa-settings-icon]')) e.remove(); for (const e of document.querySelectorAll('[data-agpa-projects-heading],[data-agpa-projects-group]')) {e.removeAttribute('data-agpa-projects-heading');e.removeAttribute('data-agpa-projects-group');e.removeAttribute('data-collapsed');} style.remove(); delete globalThis.__AGSettingsNavigation;}};
  schedule();
 })();

@@ -28,6 +28,23 @@ function validate(data){
  return result;
 }
 function providerFor(name){if(/^\s*(?:Claude|Anthropic)\b/i.test(name))return 'anthropic';if(/^\s*(?:Gemini|Google|Orchestrator)\b/i.test(name))return 'google';if(/^\s*(?:GPT|OpenAI|o[134](?:\b|-))/i.test(name))return 'openai';return null;}
+// Recent hosts expose one Orchestrator mode and choose its master separately.
+// Migrate only after that catalog entry is observed; older hosts keep their keys.
+function migrateOrchestrator(data){
+ const legacy=name=>/^Orchestrator \((?:Hydrogen|Argon|Neon|Carbon)\)$/i.test(name);
+ const aliases=Object.keys(data.models).filter(legacy);
+ const rename=name=>legacy(name)?'Orchestrator':name;
+ if(!aliases.length&&![...(data.order||[]),...(data.seenAnnouncements||[])].some(legacy))return data;
+ const models={...data.models},existing=models.Orchestrator;
+ const source=aliases.find(name=>models[name].shortcut)||aliases[0];
+ const merged={...models[source],...existing};
+ if(!merged.shortcut&&source&&models[source].shortcut)merged.shortcut=models[source].shortcut;
+ for(const name of aliases)delete models[name];
+ if(source||existing)models.Orchestrator=merged;
+ const next={...data,models};
+ for(const key of ['order','seenAnnouncements'])if(data[key])next[key]=[...new Set(data[key].map(rename))];
+ return next;
+}
 function permissionFor(name){
  const key=String(name).trim().toLowerCase();
  if(/^(request review|richiedi revisione|revisione richiesta|prüfung anfordern|solicitar revisión|demander une révision|请求审核|レビューを要求)$/.test(key))return 'review';
@@ -43,8 +60,11 @@ function createStore(file){
   async load(){current=(await read()).data;return current;},
   async update({name,field,value}){
    const previous = await read();
-   const next = {...previous.data, models:{...previous.data.models}};
-   if (field === 'seenAnnouncements') {
+   let next = {...previous.data, models:{...previous.data.models}};
+   if (field === 'migrateOrchestrator') {
+    if(value!==true)throw Error('Invalid Orchestrator migration.');
+    next=migrateOrchestrator(next);
+   } else if (field === 'seenAnnouncements') {
     validateOrder(value);
     next.seenAnnouncements = [...new Set([...(next.seenAnnouncements || []), ...value])].slice(-500);
    } else if (field === 'order') {
@@ -74,4 +94,4 @@ function createStore(file){
   },
  };
 }
-module.exports={validate,providerFor,permissionFor,createStore};
+module.exports={validate,providerFor,permissionFor,migrateOrchestrator,createStore};

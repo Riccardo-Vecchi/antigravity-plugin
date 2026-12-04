@@ -38,4 +38,4 @@ Preview engines ship with the plugin and load on demand. Documents are not uploa
 
 Only favorites and manually added paths persist in the plugin's private `library.json`. The discovery catalog and extracted transcript references remain in memory. `workspace.json` stores the independent sidebar-mode choice and Library enable/disable preference. Sidebar transitions are always smooth while the plugin is active. Official conversation files and document originals remain read-only.
 
-The shared implementation runs on Linux and Windows. Interactive validation was performed on Linux; Windows runtime validation remains pending.
+The shared implementation runs on Linux, Windows and macOS. Interactive validation was performed locally on Linux; Windows desktop testing is community-provided. macOS support remains experimental, with native preview and file-picker behavior requiring target-machine validation.

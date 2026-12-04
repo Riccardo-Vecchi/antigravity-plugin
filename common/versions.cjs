@@ -5,8 +5,8 @@ module.exports = Object.freeze({
   workspace: "1.2.0",
   sidebarLayout: "1.0.2",
   companion: "1.9.2",
-  models: "1.6.3",
-  modelControls: "1.3.15",
+  models: "1.6.4",
+  modelControls: "1.3.16",
   contextBudget: "1.3.15",
   teamworkBadge: "1.0.2",
   updates: "1.2.3",
@@ -19,6 +19,6 @@ module.exports = Object.freeze({
   i18n: "1.8.5",
   shortcuts: "1.1.0",
   computerUse: "1.5.2",
-  settingsNavigation: "1.3.0",
+  settingsNavigation: "1.3.1",
   headerPlacement: "1.0.0",
 });

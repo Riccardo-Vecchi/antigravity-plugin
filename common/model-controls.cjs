@@ -3,7 +3,7 @@
 // Only a distinct native effort span proves that a model has adjustable effort.
 // Parenthetical model names such as "Thinking" or "Medium" are not capabilities.
 function selectionFor(trigger, observedLevels = []) {
-  const label = trigger?.querySelector(':scope > span:not([data-agpa-model-ui])');
+  const label = trigger?.querySelector(':scope > span:not([data-agpa-model-ui]):not([data-icon])');
   const suffix = label?.querySelector(':scope > span:not([data-agpa-effort-ui])');
   const base = label && [...label.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
   if (!base) return null;

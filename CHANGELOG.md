@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.24.0 — 2026-12-04
 
 - Preserve the official provider icons introduced in Antigravity 2.38.0. Add Gemini element badges beside them and keep the dedicated Orchestrator icon.
+- Hide the updated native effort chevrons and remove Orchestrator's empty icon slot. Show one chosen-master symbol beside the Orchestrator icon while keeping native master selection and the separate effort slider.
+- Include the current Orchestrator entry in Manage models, ordering and visibility controls. Migrate legacy master-specific shortcuts and preferences instead of reporting an available Orchestrator as unavailable.
+- Show custom project icons on the matching folder in project Settings; preserve unrelated folders and restore native icons when customization is removed.
 - Add experimental macOS installation, desktop identity, External browser, Computer Use, and update packages. Includes PR #10 by ljh12138164 and its inspector cleanup recovery.
 - Show transcript-confirmed compactions in the fallback Context Window and beside matching responses. Adapted from PR #11 by FrancescoMin.
 - Update the reviewed Cua Driver to 0.73.0 with pinned Linux, Windows, and universal macOS release checksums.
+- Document Windows as community-tested on Antigravity 2.38.0 and include macOS in platform, installation, Library, browser, update and contributor guidance.
 
 ## 1.23.5
 

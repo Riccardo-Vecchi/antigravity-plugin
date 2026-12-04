@@ -67,7 +67,7 @@ npm run check
 
 Browser tests use isolated temporary profiles and no Google account. They verify
 DOM and Chromium behavior, not Electron-specific event generation, real SSO,
-Linux desktop permissions or Windows shell integration. Report those boundaries
+Linux desktop permissions, Windows shell integration or macOS permissions and Dock behavior. Report those boundaries
 separately from passed automated checks. Do not run the native daemon against a
 developer's existing profile as an automated test.
 

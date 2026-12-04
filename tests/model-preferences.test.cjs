@@ -73,3 +73,40 @@ test('exact model shortcuts survive reload and conflicting assignments preserve 
  const next=await store.update({name:'Orchestrator (Neon)',field:'shortcut',value:null});
  assert.deepEqual(next.models,{'Orchestrator (Neon)':{hidden:true,favorite:false}});
 });
+
+test('a current Orchestrator catalog migrates legacy preferences without losing its shortcut or unrelated models',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'agpa-model-orchestrator-'));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'models.json'),store=createStore(file);
+ await store.update({name:'Orchestrator (Neon)',field:'shortcut',value:'Ctrl+Alt+O'});
+ await store.update({name:'Orchestrator (Neon)',field:'favorite',value:true});
+ await store.update({name:'Claude',field:'hidden',value:true});
+ await store.update({field:'order',value:['Claude','Orchestrator (Neon)','Gemini']});
+ await store.update({field:'seenAnnouncements',value:['Orchestrator (Neon)','Gemini']});
+ assert.ok((await createStore(file).load()).models['Orchestrator (Neon)']);
+ const next=await store.update({field:'migrateOrchestrator',value:true});
+ assert.deepEqual(next.models,{Claude:{favorite:false,hidden:true},Orchestrator:{favorite:true,hidden:false,shortcut:'Ctrl+Alt+O'}});
+ assert.deepEqual(next.order,['Claude','Orchestrator','Gemini']);
+ assert.deepEqual(next.seenAnnouncements,['Orchestrator','Gemini']);
+ assert.deepEqual(await createStore(file).load(),next);
+ assert.deepEqual(await store.update({field:'migrateOrchestrator',value:true}),next);
+ const before=await fs.readFile(file,'utf8');
+ await assert.rejects(store.update({field:'migrateOrchestrator',value:'true'}));
+ assert.equal(await fs.readFile(file,'utf8'),before);
+});
+
+test('explicit current Orchestrator settings win when multiple legacy entries are consolidated',()=>{
+ const {migrateOrchestrator}=require('../common/model-preferences.cjs');
+ const original={version:1,models:{
+  'Orchestrator (Neon)':{favorite:true,hidden:false,shortcut:'Ctrl+Alt+N'},
+  'Orchestrator (Argon)':{favorite:false,hidden:true},
+  Orchestrator:{favorite:false,hidden:true,shortcut:'Ctrl+Alt+O'},
+  'Missing model':{favorite:false,hidden:false,shortcut:'Ctrl+Alt+M'}
+ },order:['Orchestrator (Neon)','Orchestrator','Orchestrator (Argon)','Missing model']};
+ const next=migrateOrchestrator(original);
+ assert.deepEqual(next.models.Orchestrator,original.models.Orchestrator);
+ assert.deepEqual(next.models['Missing model'],original.models['Missing model']);
+ assert.deepEqual(next.order,['Orchestrator','Missing model']);
+ assert.equal(Object.keys(original.models).length,4);
+ assert.doesNotThrow(()=>validate(next));
+});

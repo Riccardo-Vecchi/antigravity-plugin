@@ -77,11 +77,15 @@ GNOME/Mutter Wayland uses the bundled WinRects Shell helper and can require port
 
 A successful MCP handshake checks the protocol and available tools. It does **not** prove that the OS permits capture/input or that an application task succeeded. The page keeps that distinction visible.
 
-## <img src="../assets/logos/windows.svg" width="20" alt="Windows"> Windows (experimental)
+## <img src="../assets/logos/windows.svg" width="20" alt="Windows"> Windows
 
 The same wizard uses the official Windows x64 ZIP and Antigravity's bundled runtime; no separate Node.js, Python, administrator access or scheduled driver task is required. Extraction includes the driver's UI Automation helper. Launch through **Antigravity (customized)** in the interactive desktop session and keep the target app visible. Elevated apps can refuse input.
 
-Windows is covered by adapter/configuration tests, release archive-layout verification and PowerShell syntax checks. A full Windows GUI task has not been verified for this integration.
+Windows desktop testing is community-provided. Automated coverage includes adapter/configuration tests, release archive-layout verification and PowerShell syntax checks; these checks do not execute Windows GUI actions.
+
+## 🍎 macOS (experimental)
+
+The wizard installs the checksum-pinned universal driver for Apple Silicon and Intel. Grant Accessibility and Screen Recording access in **System Settings → Privacy & Security**. The shared controls and MCP bridge use the macOS adapter; launch and inspector cleanup have contributor verification on Apple Silicon. Intel and the complete Computer Use permission/input flow still need hardware testing. See the [macOS guide](../macos/README.md).
 
 ## 🔧 Installation, privacy and compatibility
 
@@ -94,7 +98,7 @@ Windows is covered by adapter/configuration tests, release archive-layout verifi
 
 ## ✅ Validation boundaries
 
-Verified live on Linux: the dedicated Settings page, navigation icons, Projects collapse, scoped/full-desktop configuration, native Antigravity discovery of the reviewed tool set, protocol checks, disconnection, confirmed removal and fresh reinstallation. Desktop capture and setup progress are checked separately from mouse/keyboard actions. The repository owner has reported a working desktop task on GNOME/Wayland after a new Linux session. A fresh GUI input task has not been rerun for this release. Windows remains experimental as described above.
+Verified live on Linux: the dedicated Settings page, navigation icons, Projects collapse, scoped/full-desktop configuration, native Antigravity discovery of the reviewed tool set, protocol checks, disconnection, confirmed removal and fresh reinstallation. Desktop capture and setup progress are checked separately from mouse/keyboard actions. The repository owner has reported a working desktop task on GNOME/Wayland after a new Linux session. A fresh GUI input task has not been rerun for this release. Windows desktop testing is community-provided; macOS permission/input validation remains as described above.
 
 ## 📚 References
 
