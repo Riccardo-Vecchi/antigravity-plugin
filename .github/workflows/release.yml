@@ -27,8 +27,8 @@ jobs:
           npm run build:viewers
           git diff --exit-code -- assets/viewers
           node --test tests/*.test.cjs
-          for file in common/*.cjs common/*.js linux/*.cjs windows/*.cjs scripts/*.cjs; do node --check "$file"; done
-          bash -n linux/install.sh linux/disable.sh
+          for file in common/*.cjs common/*.js linux/*.cjs windows/*.cjs macos/*.cjs scripts/*.cjs; do node --check "$file"; done
+          bash -n linux/install.sh linux/disable.sh macos/install.sh macos/disable.sh
       - name: Verify sandboxed browser behavior
         run: |
           npx playwright install --with-deps --only-shell chromium

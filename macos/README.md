@@ -18,6 +18,6 @@ If the official app is installed in a custom location, set `AGPA_APP_BUNDLE=/pat
 ## Notes
 
 - **Dock and menu bar icons:** Launching via **Antigravity (customized)** enables `app.dock.setIcon` and the native menu bar tray icon to follow **Settings → Appearance → Application icon** (Antigravity, Gemini, or Dynamic).
-- **Computer use:** Uses upstream `cua-driver` (`0.68.0`) for macOS (`darwin-arm64` / `darwin-x86_64`). Grant **Accessibility** and **Screen Recording** permissions in **System Settings → Privacy & Security** when prompted.
+- **Computer use:** Uses the upstream `cua-driver` `0.73.0` universal macOS binary on Apple Silicon and Intel. Grant **Accessibility** and **Screen Recording** permissions in **System Settings → Privacy & Security** when prompted. The complete permission flow still needs hardware testing.
 - **External browser:** Detects Brave, Chrome, Edge, Vivaldi, Opera, and Chromium in `/Applications` and `~/Applications`. Copy the `chrome://inspect/#remote-debugging` (or browser-specific) address shown in **Settings → Browser → External browser** into your browser's address bar, enable remote debugging, then click **Connect browser**.
 - **Disable / uninstall helper:** Run `./macos/disable.sh` to stop the background LaunchAgent, restore default Dock/tray icons, and remove `Antigravity (customized).app` while keeping your preferences and Gemini sessions.

@@ -1,11 +1,11 @@
 "use strict";
 module.exports = Object.freeze({
-  suite: "1.23.5",
+  suite: "1.24.0",
   library: "1.3.5",
   workspace: "1.2.0",
   sidebarLayout: "1.0.2",
   companion: "1.9.2",
-  models: "1.6.2",
+  models: "1.6.3",
   modelControls: "1.3.15",
   contextBudget: "1.3.15",
   teamworkBadge: "1.0.2",

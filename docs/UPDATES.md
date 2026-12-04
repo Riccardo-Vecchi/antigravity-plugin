@@ -1,6 +1,6 @@
 # 🔄 Plugin updates
 
-Install version 1.2.3 or later once using the normal Linux or Windows installer. Then open **Settings → Application → Plugin updates**.
+Install the plugin once using the normal Linux or Windows installer, or the experimental macOS installer. Then open **Settings → Application → Plugin updates**.
 
 - **Automatically install plugin updates** is enabled by default for managed stable installations. The helper checks every 24 hours, with the first check shortly after startup on a fresh installation. The last-check timestamp is preserved across restarts. Checks run only while the helper is running.
 - **Check for updates** always contacts GitHub immediately, independently of the scheduled-check timestamp. It also works with automatic updates disabled. Network errors and GitHub rate limiting are shown in the page.
@@ -23,7 +23,7 @@ Configuration and status live in the plugin configuration directory under `updat
 
 ## 🛠️ Maintainers
 
-`scripts/build-update.cjs` creates both platform payloads and `plugin-update.json` from `common/distribution.json`. The release workflow checks the version against its `vX.Y.Z` tag, runs the regression suite, builds the payloads and uploads them to that release. No build tools or Git are needed on installed clients.
+`scripts/build-update.cjs` creates Linux x64, Windows x64, and universal macOS payloads plus `plugin-update.json` from `common/distribution.json`. The release workflow checks the version against its `vX.Y.Z` tag, runs the regression suite, builds the payloads and uploads them to that release. No build tools or Git are needed on installed clients.
 
 ## One-time folder migration
 

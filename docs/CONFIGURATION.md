@@ -1,6 +1,6 @@
 # Configuration and development reference
 
-See the [README](../README.md), [Linux guide](../linux/README.md) and [Windows guide](../windows/README.md) for installation.
+See the [README](../README.md), [Linux guide](../linux/README.md), [Windows guide](../windows/README.md), and experimental [macOS guide](../macos/README.md) for installation.
 
 ## Settings
 

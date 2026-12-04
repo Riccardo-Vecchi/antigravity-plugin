@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- Preserve the official provider icons introduced in Antigravity 2.38.0. Add Gemini element badges beside them and keep the dedicated Orchestrator icon.
+- Add experimental macOS installation, desktop identity, External browser, Computer Use, and update packages. Includes PR #10 by ljh12138164 and its inspector cleanup recovery.
 - Show transcript-confirmed compactions in the fallback Context Window and beside matching responses. Adapted from PR #11 by FrancescoMin.
-- Update the reviewed Cua Driver to 0.68.0 with pinned Linux and Windows release checksums.
+- Update the reviewed Cua Driver to 0.73.0 with pinned Linux, Windows, and universal macOS release checksums.
 
 ## 1.23.5
 

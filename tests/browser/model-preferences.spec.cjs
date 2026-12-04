@@ -282,6 +282,104 @@ test("standalone quota uses the same provider logos outside conversations", asyn
   ).toHaveCount(1);
 });
 
+test("native provider icons keep adjacent element badges without duplicate logos", async ({
+  page,
+}) => {
+  await setup(page, true);
+  const trigger = page.getByTestId("model-selector-trigger");
+  await trigger.click();
+  await page.evaluate(() => {
+    const icon = document
+      .querySelector("[data-agpa-icon=google]")
+      .getAttribute("src");
+    const rows = document.querySelector(".rows");
+    rows.replaceChildren();
+    for (const [name, symbol] of [
+      ["Gemini 4 Neon", "Ne"],
+      ["Gemini 4 Carbon", "C"],
+      ["Gemini 4 Hydrogen", "H"],
+      ["Claude Opus 5.5", null],
+    ]) {
+      const row = document.createElement("div");
+      row.role = "menuitem";
+      row.innerHTML =
+        '<span class="flex"><img data-icon data-testid="model-selector-icon">' +
+        '<span data-testid="model-selector-item"></span></span>';
+      const label = row.querySelector("[data-testid=model-selector-item]");
+      label.dataset.modelLabel = name;
+      label.textContent = name;
+      row.dataset.expectedElement = symbol || "";
+      row.querySelector("img").src = icon + "#official";
+      rows.append(row);
+    }
+    const orchestrator = document.createElement("div");
+    orchestrator.role = "menuitem";
+    orchestrator.dataset.testid = "model-selector-orchestrator";
+    orchestrator.textContent = "Orchestrator";
+    rows.append(orchestrator);
+    const trigger = document.querySelector(
+      "[data-testid=model-selector-trigger]",
+    );
+    trigger.querySelector("span:not([data-agpa-model-ui])").textContent =
+      "Gemini 4 Neon";
+    const nativeIcon = document.createElement("img");
+    nativeIcon.dataset.testid = "model-selector-icon";
+    nativeIcon.src = icon + "#official";
+    trigger.prepend(nativeIcon);
+  });
+  const panel = page.getByTestId("model-selector-panel");
+  await expect(panel.locator("[data-testid=model-selector-icon]")).toHaveCount(
+    4,
+  );
+  await expect(
+    page.locator('[data-agpa-icon="google"],[data-agpa-icon="anthropic"]'),
+  ).toHaveCount(0);
+  for (const symbol of ["C", "H", "Ne"]) {
+    await expect(
+      panel.locator(`[data-agpa-element="${symbol}"]`),
+    ).toBeVisible();
+  }
+  await expect(trigger.locator('[data-agpa-element="Ne"]')).toBeVisible();
+  await expect(panel.locator('[data-agpa-icon="orchestrator"]')).toBeVisible();
+  expect(
+    await panel
+      .locator("[data-testid=model-selector-icon]")
+      .evaluateAll((icons) =>
+        icons.map((icon) =>
+          icon.nextElementSibling?.getAttribute("data-agpa-element"),
+        ),
+      ),
+  ).toEqual(["Ne", "C", "H", null]);
+
+  const firstIcon = panel.getByTestId("model-selector-icon").first();
+  const original = await firstIcon.evaluate((icon) => icon.outerHTML);
+  await firstIcon.evaluate((icon) => icon.remove());
+  await expect(panel.locator('[data-agpa-icon="google"]')).toHaveCount(1);
+  await panel
+    .locator(".rows > [role=menuitem]")
+    .first()
+    .evaluate((row, html) => {
+      row
+        .querySelector(":scope > span.flex")
+        .insertAdjacentHTML("afterbegin", html);
+    }, original);
+  await expect(panel.locator('[data-agpa-icon="google"]')).toHaveCount(0);
+  await expect(panel.locator('[data-agpa-element="Ne"]')).toHaveCount(1);
+
+  await panel.locator("[data-agpa-model-manage]").click();
+  const dialog = page.getByRole("dialog", { name: "Manage models" });
+  await expect(
+    dialog.locator('[data-agpa-icon="google"]').first(),
+  ).toHaveAttribute("src", /#official$/);
+  await expect(dialog.locator('[data-agpa-icon="anthropic"]')).toHaveAttribute(
+    "src",
+    /#official$/,
+  );
+  await page.evaluate(() => globalThis.__AGModelUI.destroy());
+  await expect(trigger.getByTestId("model-selector-icon")).toHaveCount(1);
+  await expect(trigger.locator("[data-agpa-element]")).toHaveCount(0);
+});
+
 test("legacy Orchestrator entries keep a single icon in the menu and composer", async ({
   page,
 }) => {

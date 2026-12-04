@@ -13,7 +13,7 @@
 [![Unofficial](https://img.shields.io/badge/Google-unofficial-lightgrey)](NOTICE.md)
 [![License 0BSD](https://img.shields.io/badge/license-0BSD-blue)](LICENSE)
 
-**Unofficial plugin** for the Google Antigravity app on **Linux and Windows**. Requires the official Antigravity app to be installed separately.
+**Unofficial plugin** for the Google Antigravity app on **Linux, Windows, and macOS**. Requires the official Antigravity app to be installed separately.
 
 > [!NOTE]
 > Independent project, not affiliated with or endorsed by Google. Antigravity and Gemini names and logos belong to Google. See [NOTICE](NOTICE.md).
@@ -22,19 +22,19 @@
 
 | Platform | Status |
 | --- | --- |
-| 🐧 Linux x86-64 | Verified with Antigravity App 2.36.0 on Zorin/GNOME Wayland |
-| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | **Experimental** with Antigravity App 2.36.0 |
-| 🍎 macOS (Apple Silicon & Intel) | **Experimental**; macOS native Dock/menu bar icon, LaunchAgent, Computer Use, and External Browser support |
+| 🐧 Linux x86-64 | Verified with Antigravity App 2.38.0 on Zorin/GNOME Wayland |
+| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | **Experimental** with Antigravity App 2.38.0; desktop verification remains community-provided |
+| 🍎 macOS (Apple Silicon & Intel) | **Experimental**; contributor-verified on Apple Silicon with Antigravity App 2.36.0, including inspector cleanup after a failed connection. Intel and end-to-end Computer Use permissions need hardware testing |
 
 ## ✨ Features
 
 - Gemini in the same window, with external links opening in your default browser, an Antigravity return button beside Share, a right-click edit menu, and a configurable shortcut (default **Ctrl+Alt+G**).
-- Optional **Computer Use** (Cua Driver **0.68.0**) with guided setup for the whole desktop or selected apps. [Setup guide](docs/COMPUTER_USE.md).
+- Optional **Computer Use** (Cua Driver **0.73.0**) with guided setup for the whole desktop or selected apps. [Setup guide](docs/COMPUTER_USE.md).
 - **External browser** without an extension: choose a Chromium browser and connect through Google’s official Chrome DevTools tools. [Setup](docs/BROWSER_USE.md).
 - Separate model and reasoning-effort controls with a stepped slider, per-model memory, and violet styling for native **Extra**. The multi-agent button offers 🐝 **Swarm**, 🚀 **Boost**, and **Teamwork** with a colored organization chart. The button follows the mode in your draft and starts on Swarm in a new chat.
-- In **Manage models**, use the arrows to reorder each group and **Reset order** to restore catalog order. Assign an optional **Ctrl+Alt+letter** shortcut directly on a model’s row. Favorites stay at the top and hidden models remain under **Other**. The picker remembers which native **New** labels you have seen. Model details and notices stay available. Gemini 4 models show their element symbol beside the Google G, with a short use case in **Manage models**. **Orchestrator** pairs the Google G with a converging arrow.
+- In **Manage models**, use the arrows to reorder each group and **Reset order** to restore catalog order. Assign an optional **Ctrl+Alt+letter** shortcut directly on a model’s row. Favorites stay at the top and hidden models remain under **Other**. The picker remembers which native **New** labels you have seen. Model details and notices stay available. Native provider icons are preserved, with element badges beside Gemini 4 models and a dedicated converging-arrow icon for **Orchestrator**. **Manage models** includes a short use case for each Gemini 4 variant.
 - **View Usage** opens a dedicated live quota popup from the expanded or compact sidebar, including outside conversations.
-- Global **Context window & token budget** beside the model selector, with a compaction meter for supported models and a capacity breakdown on click. [Details](docs/CONTEXT_BUDGET.md).
+- Use Antigravity's native **Context and quota indicator**, available under **Settings → Appearance → Advanced Settings** in 2.38.0. The plugin's estimated context meter is a fallback when the native indicator is unavailable. [Details](docs/CONTEXT_BUDGET.md).
 - Project icons, emoji and colors through **Project ⋯ → Edit**, shared across the sidebar, project search and project selector.
 - Expanded, compact or **Expand on hover** sidebar modes; the compact view keeps navigation and project icons visible.
 - Fixed Antigravity/Gemini icons or a Dynamic mode, including supported tray integrations.
@@ -137,7 +137,7 @@ The official application and conversation databases are not patched. Gemini sign
 
 ## 🛠️ Development
 
-`common/` contains the shared runtime and UI; `linux/` and `windows/` contain platform adapters and scripts. `common/distribution.json` defines deployment files; stable installed icon paths and older Windows shortcuts remain compatible. Run `node --test tests/*.test.cjs`; CI also checks script syntax. Preview libraries are bundled offline: maintainers use `npm ci --ignore-scripts` and `npm run build:viewers` to reproduce them; users do not need npm. Python 3 is used for Linux desktop integration and its checks. See [privacy notes](docs/PRIVACY.md) for published-data boundaries.
+`common/` contains the shared runtime and UI; `linux/`, `windows/`, and `macos/` contain platform adapters and scripts. `common/distribution.json` defines deployment files; stable installed icon paths and older Windows shortcuts remain compatible. Run `node --test tests/*.test.cjs`; CI also checks script syntax. Preview libraries are bundled offline: maintainers use `npm ci --ignore-scripts` and `npm run build:viewers` to reproduce them; users do not need npm. Python 3 is used for Linux desktop integration and its checks. See [privacy notes](docs/PRIVACY.md) for published-data boundaries.
 
 ## 📜 License
 

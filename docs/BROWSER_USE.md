@@ -5,7 +5,7 @@ Use your Chromium browser and existing logins with the official Chrome DevTools 
 ## 🔌 Connect
 
 1. Open **Settings → Browser → External browser** and enable it.
-2. Choose your browser. On Windows, copy the address shown in Settings, paste it into your browser’s address bar, and open **Remote debugging**. On Linux, click **Connect browser** to open the browser’s settings page.
+2. Choose your browser. On Windows and macOS, copy the address shown in Settings, paste it into your browser’s address bar, and open **Remote debugging**. On Linux, click **Connect browser** to open the browser’s settings page.
 3. Enable **Allow remote debugging**. On Windows, return to Antigravity and click **Connect browser** once the button appears. Approve the browser’s connection prompt. With multiple profiles, windows or installed web apps (PWAs), the request may appear in another window; check each of them. Settings updates automatically.
 
 Once connected, ask Antigravity to use your connected browser. It can navigate, click, fill forms, inspect page structure, take screenshots and investigate console/network issues using the upstream tools. Browser authorization applies to the connected instance rather than separately shared tabs.

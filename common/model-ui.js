@@ -1,23 +1,26 @@
 /* Decorate native model/permission controls; never change their selection or policy. */
 (()=>{
- 'use strict';const VERSION='1.6.2';
+ 'use strict';const VERSION='1.6.3';
  if(globalThis.__AGModelUI?.version===VERSION)return;
  globalThis.__AGModelUI?.destroy();
  const i=globalThis.__AGPAI18n,providerFor=globalThis.__AGPAProviderFor,permissionFor=globalThis.__AGPAPermissionFor,assets=globalThis.__AGPA_LAB_ICONS__;
  let preferences=globalThis.__AGPA_MODEL_PREFERENCES__||{version:1,models:{}};
  for(const key of ['__AGPAProviderFor','__AGPAPermissionFor','__AGPA_LAB_ICONS__','__AGPA_MODEL_PREFERENCES__'])delete globalThis[key];
- const pending=new Map(),originalOrders=new WeakMap(),seenPanels=new WeakSet();let stopped=false,scheduled=0,showHidden=false,known=[],dialog=null,saving=false,error='';
+ const pending=new Map(),originalOrders=new WeakMap(),seenPanels=new WeakSet(),nativeProviderIcons=new Map();let stopped=false,scheduled=0,showHidden=false,known=[],dialog=null,saving=false,error='';
  function node(tag,attrs={},...children){const e=document.createElement(tag);e.dataset.agpaModelUi='';for(const[k,v]of Object.entries(attrs))if(k==='text')i.set(e,v);else e.setAttribute(k,v);for(const child of children)e.append(child);return e;}
  function setAttr(e,k,v){if(e.getAttribute(k)!==v)e.setAttribute(k,v);}
  function mark(element, name) {
   const provider = providerFor(name);
+  const nativeIcon = element.querySelector('[data-testid=model-selector-icon]:not([data-agpa-model-ui])');
+  if (nativeIcon && provider) nativeProviderIcons.set(provider,nativeIcon.cloneNode(true));
   const key = /^\s*Orchestrator\b/i.test(name) && assets.orchestrator ? 'orchestrator' : provider;
-  const icons = assets[key] ? [key] : [];
+  const icons = !nativeIcon && assets[key] ? [key] : [];
   const current = [...element.querySelectorAll(':scope > [data-agpa-lab]')];
-  if (current.length === icons.length && current.every((img, n) => img.dataset.agpaIcon === icons[n])) return;
+  const source = nativeProviderIcons.get(key)?.getAttribute('src') || assets[key];
+  if (current.length === icons.length && current.every((img, n) => img.dataset.agpaIcon === icons[n] && img.getAttribute('src') === source)) return;
   for (const img of current) img.remove();
   element.prepend(...icons.map(icon => {
-   const image = node('img', {src:assets[icon], alt:'', width:'16', height:'16',
+   const image = node('img', {src:source, alt:'', width:'16', height:'16',
     'aria-hidden':'true', class:'agpa-lab-icon'});
    image.dataset.agpaLab = provider;
    image.dataset.agpaIcon = icon;
@@ -34,14 +37,16 @@
  function decorateVariant(element,name) {
   const match = /^Gemini 4 (Hydrogen|Argon|Neon|Carbon)(?:$|\s*\()/i.exec(name);
   const variant = match && geminiVariants.get(match[1].toLowerCase());
-  const previous = element.querySelector(':scope > [data-agpa-element]');
+  const previous = element.querySelector('[data-agpa-element]');
   if (!variant) { previous?.remove(); return; }
   const [symbol,description] = variant;
-  if (previous?.dataset.agpaElement !== symbol) {
+  const icon = element.querySelector('[data-testid=model-selector-icon]:not([data-agpa-model-ui]), :scope > [data-agpa-icon="google"]');
+  if (!icon) { previous?.remove(); return description; }
+  if (previous?.dataset.agpaElement !== symbol || previous.previousElementSibling !== icon) {
    previous?.remove();
    const badge = node('span',{'data-agpa-element':symbol,'aria-hidden':'true',class:'agpa-model-element'});
    i.set(badge,description,{},'title');
-   element.querySelector(':scope > [data-agpa-icon="google"]')?.after(badge);
+   icon.after(badge);
   }
   return description;
  }
@@ -57,7 +62,7 @@
    const signature=labs.join(' ');let icons=heading.querySelector(':scope > [data-agpa-quota-logos]');
    if(icons?.dataset.agpaQuotaLogos===signature)continue;
    icons?.remove();icons=node('span',{'data-agpa-quota-logos':signature,'aria-hidden':'true',class:'agpa-quota-logos'});
-   for(const lab of labs)if(assets[lab])icons.append(node('img',{src:assets[lab],alt:'',width:'16',height:'16',class:'agpa-lab-icon'}));
+   for(const lab of labs)if(assets[lab])icons.append(node('img',{src:nativeProviderIcons.get(lab)?.getAttribute('src')||assets[lab],alt:'',width:'16',height:'16',class:'agpa-lab-icon'}));
    heading.prepend(icons);setAttr(heading,'data-agpa-quota-heading','');
   }
  }

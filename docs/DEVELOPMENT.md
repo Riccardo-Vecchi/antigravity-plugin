@@ -3,7 +3,7 @@
 ## Layout and runtime
 
 - `common/`: platform-independent daemon, settings, browser sharing and renderer controls.
-- `linux/`, `windows/`: installation, desktop identity, autostart and computer-use adapters.
+- `linux/`, `windows/`, `macos/`: installation, desktop identity, autostart and computer-use adapters.
 - `assets/`: logos, icons and the prebuilt, standalone viewer bundle with its notices.
 - `scripts/`: development builds and release packaging.
 - `tests/`: Node regression tests, Python packaging checks and `browser/` Chromium tests.
@@ -50,7 +50,6 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run build:viewers
 npx playwright install --only-shell chromium
 npm run check
-python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
 - `lint` covers authored common, platform, tooling and test JavaScript. Browser
