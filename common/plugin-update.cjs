@@ -88,7 +88,7 @@ function createUpdater({
       result:
         result?.phase === "done" && result.version === current
           ? result
-          : result?.phase === "error"
+          : result?.phase === "error" && result.at >= prefs.lastChecked
             ? result
             : null,
       supported: isSupportedPlatform(platform, arch),

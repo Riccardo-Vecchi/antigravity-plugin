@@ -2,6 +2,8 @@
 
 ## 1.25.0 — 2026-12-08
 
+- Restore updates from pre-macOS plugin versions on Windows and Linux by keeping macOS-only documentation out of their payloads. Validate upgrades with the 1.23.5 updater.
+- Clear stale installation errors from update status after a new check, while retaining failures from subsequent installation attempts.
 - Keep quota details exclusively in sidebar View Usage; show only the native context breakdown in the composer indicator popup.
 - Fill the Gemini view without exposing the native titlebar, keep the native context indicator beside the model, and give Environment a terminal icon.
 - Remove the custom context estimator, transcript hydration, fallback ring and popup. Use Antigravity’s native context and quota indicator while retaining standalone sidebar View Usage.

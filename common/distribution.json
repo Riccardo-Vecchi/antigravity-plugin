@@ -27,7 +27,6 @@
     "assets/icons/antigravity.png",
     "assets/icons/gemini-512.png",
     "windows/README.md",
-    "macos/README.md",
     "assets/logos/antigravity.svg",
     "assets/logos/gemini.png",
     "docs/CONFIGURATION.md",
@@ -149,6 +148,7 @@
     "windows/migrate.ps1"
   ],
   "macos": [
+    "macos/README.md",
     "macos/desktop.cjs",
     "macos/installation.cjs",
     "macos/launcher.cjs",

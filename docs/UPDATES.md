@@ -21,6 +21,8 @@ Linux uses an independent user-systemd update worker so restarting the plugin do
 
 Configuration and status live in the plugin configuration directory under `updates/`. Packages contain no personal configuration, conversations, credentials or Cua Driver installation. Releases must be immutable: publish a higher version instead of replacing an existing tag/package.
 
+Versions before 1.24.0 reject `macos/` paths. The 1.24.0 Windows and Linux payloads accidentally included `macos/README.md`, so these older clients can report **The update could not be verified**. Version 1.25.0 keeps that document in the macOS payload only, allowing older clients to update without weakening verification. Older versions can also keep showing an earlier installation failure after a successful availability check. Version 1.25.0 stops presenting failures from before the latest check as current errors.
+
 ## 🛠️ Maintainers
 
 `scripts/build-update.cjs` creates Linux x64, Windows x64, and universal macOS payloads plus `plugin-update.json` from `common/distribution.json`. The release workflow checks the version against its `vX.Y.Z` tag, runs the regression suite, builds the payloads and uploads them to that release. No build tools or Git are needed on installed clients.

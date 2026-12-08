@@ -117,6 +117,38 @@ test("packaging is deterministic, platform-specific and contains no local state"
     ),
   );
 });
+test("the 1.23.5 updater verifies current Windows and Linux releases without macOS paths", async (t) => {
+  const legacy = require("./fixtures/plugin-update-core-1.23.5.cjs");
+  const f = await fixture(t), output = await folder(t);
+  await build(f.sourceRoot, output);
+  const metadata = JSON.parse(await fs.readFile(path.join(output, "plugin-update.json")));
+  const release = {
+    tag_name: "v" + metadata.version,
+    draft: false,
+    prerelease: false,
+    assets: ["plugin-update.json", ...Object.values(metadata.packages).map(p => p.name)].map(name => ({
+      name, browser_download_url: `https://github.com/${core.REPO}/releases/download/v${metadata.version}/${name}`,
+    })),
+  };
+  assert.equal(legacy.safePath("macos/README.md"), false);
+  for (const platform of ["win32", "linux"]) {
+    const fetcher = async url => {
+      if (url.endsWith("/releases/latest")) return new Response(JSON.stringify(release));
+      if (url.endsWith("plugin-update.json")) return new Response(JSON.stringify(metadata));
+      if (url.endsWith(metadata.packages[platform].name)) return new Response(await fs.readFile(path.join(output, metadata.packages[platform].name)));
+      throw Error("Unexpected update URL");
+    };
+    const spec = await legacy.latest("1.23.5", platform, fetcher);
+    assert.equal(spec.available, true);
+    const data = await legacy.download(spec, fetcher);
+    assert.equal(data.platform, platform);
+    assert.ok(!data.files.some(file => file.name.startsWith("macos/")));
+  }
+  const mac = JSON.parse(zlib.gunzipSync(await fs.readFile(path.join(output, metadata.packages.darwin.name))));
+  core.validatePackage(mac, mac);
+  assert.ok(mac.files.some(file => file.name === "macos/README.md"));
+});
+
 test("malformed packages, hash changes and traversal are rejected before installation", async (t) => {
   const f = await fixture(t);
   for (const name of [
@@ -252,6 +284,25 @@ test("forced checks always contact GitHub, even with automatic updates disabled"
   assert.equal((await updater.status()).available, true);
   updater.close();
 });
+test("a new check supersedes stale failures but retains newer installation errors", async (t) => {
+  const f = await fixture(t), api = feed(f), configDir = await folder(t);
+  t.mock.method(Date, "now", () => 2000);
+  // Status chronology is independent of the platform-specific installation paths.
+  const linuxUpdater = createUpdater({current: "1.23.5", platform: "linux", arch: "x64", managed: false,
+    paths: {configDir, installDir: "/unused"}, fetcher: api.fetch});
+  t.after(() => linuxUpdater.close());
+  const resultFile = path.join(configDir, "updates", "result.json");
+  await fs.mkdir(path.dirname(resultFile), {recursive: true});
+  const failure = {schema: 1, phase: "error", version: f.data.version, error: "invalidUpdate", at: 1000};
+  await fs.writeFile(resultFile, JSON.stringify(failure));
+  assert.equal((await linuxUpdater.status()).result.error, "invalidUpdate");
+  const checked = await linuxUpdater.check();
+  assert.equal(checked.error, null);
+  assert.equal(checked.result, null);
+  await fs.writeFile(resultFile, JSON.stringify({...failure, at: 2001}));
+  assert.equal((await linuxUpdater.status()).result.error, "invalidUpdate");
+});
+
 test("periodic checks install verified releases and avoid duplicate attempts", async (t) => {
   const f = await installed(t),
     api = feed(f),
