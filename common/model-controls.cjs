@@ -40,11 +40,12 @@ function layoutFor(model, permission) {
   let footer = model?.parentElement;
   while (footer && !footer.classList.contains('@container/input-footer')) footer = footer.parentElement;
   if (!footer || !permission || !footer.contains(permission)) return null;
+  const context = footer.querySelector('[data-testid=context-usage-indicator]');
   const flatten = new Set();
-  for (const button of [model, permission])
+  for (const button of [model, permission, context].filter(Boolean))
     for (let parent = button.parentElement; parent && parent !== footer; parent = parent.parentElement) flatten.add(parent);
-  const tail = [...permission.parentElement.children].filter(n => n !== permission);
-  return {footer, flatten: [...flatten], tail};
+  const tail = [...permission.parentElement.children].filter(n => n !== permission && !(context && n.contains(context)));
+  return {footer, flatten: [...flatten], tail, context};
 }
 
 module.exports = {selectionFor, optionsFor, layoutFor};

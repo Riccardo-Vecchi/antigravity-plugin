@@ -172,6 +172,40 @@ test("Usage shows an actionable unavailable state instead of silent failure outs
   ).toBeVisible();
 });
 
+test("native context popup omits quota while sidebar usage stays available", async ({
+  page,
+}) => {
+  await setup(page);
+  // The host mounts the popup after the plugin, then fills quota asynchronously.
+  await page.evaluate(() => {
+    const popup = document.createElement("div");
+    popup.setAttribute("data-popover-popup", "");
+    popup.innerHTML =
+      '<div><div data-testid="context-usage-panel">Context Window: 192.2K of 512K tokens</div><div class="quota-section" style="border-top:1px solid;padding:8px"></div></div>';
+    document.body.append(popup);
+  });
+  const context = page.locator("[data-testid=context-usage-panel]");
+  await expect(context).toBeVisible();
+  await page.locator(".quota-section").evaluate((section) => {
+    section.innerHTML =
+      '<div data-testid="model-quota-panel">Usage: Gemini Models</div>';
+  });
+  await expect(page.locator(".quota-section")).toBeHidden();
+  await expect(context).toHaveText("Context Window: 192.2K of 512K tokens");
+  await page.locator("[data-agpa-view-usage]").click();
+  await expect(page.locator(".agpa-standalone-usage")).toBeVisible();
+  // Unrelated quota panels are not suppressed; disabling restores native UI.
+  await page.evaluate(() => {
+    const quota = document.createElement("div");
+    quota.innerHTML =
+      '<div data-testid="model-quota-panel">Standalone native quota</div>';
+    document.body.append(quota);
+  });
+  await expect(page.getByText("Standalone native quota")).toBeVisible();
+  await page.evaluate(() => globalThis.__AGModelUI.destroy());
+  await expect(page.locator(".quota-section")).toBeVisible();
+});
+
 test("sidebar View Usage inherits the Settings typography", async ({
   page,
 }) => {

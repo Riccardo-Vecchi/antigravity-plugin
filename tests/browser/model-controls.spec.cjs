@@ -418,3 +418,48 @@ test("the multi-agent control follows the draft and defaults to Swarm in a fresh
   await expect(primary).toHaveAttribute("aria-pressed", "false");
   expect(await page.evaluate(() => window.fixture.getSends())).toBe(0);
 });
+
+test("native context indicator stays beside the model, preserves its action and restores native layout", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const wrapper = document.createElement("div");
+    wrapper.id = "native-context-wrapper";
+    const button = document.createElement("button");
+    button.dataset.testid = "context-usage-indicator";
+    button.textContent = "32%";
+    window.nativeContext = button;
+    window.contextClicks = 0;
+    button.onclick = () => window.contextClicks++;
+    wrapper.append(button);
+    document
+      .querySelector("[data-testid=permissions-selector-trigger]")
+      .before(wrapper);
+  });
+  const context = page.getByTestId("context-usage-indicator");
+  await expect(context).toHaveAttribute("data-agpa-footer-context", "");
+  const layout = await page.evaluate(() => {
+    const context = window.nativeContext.getBoundingClientRect();
+    const model = document
+      .querySelector("[data-testid=model-selector-trigger]")
+      .getBoundingClientRect();
+    const permission = document
+      .querySelector("[data-testid=permissions-selector-trigger]")
+      .getBoundingClientRect();
+    return {
+      gap: model.left - context.right,
+      contextX: context.left,
+      permissionRight: permission.right,
+    };
+  });
+  expect(layout.gap).toBeGreaterThanOrEqual(0);
+  expect(layout.gap).toBeLessThanOrEqual(6);
+  expect(layout.contextX).toBeGreaterThan(layout.permissionRight);
+  await context.click();
+  expect(await page.evaluate(() => window.contextClicks)).toBe(1);
+  expect(await context.evaluate((e) => e === window.nativeContext)).toBe(true);
+  await page.evaluate(() => window.__AGModelControls.destroy());
+  await expect(context).not.toHaveAttribute("data-agpa-footer-context", "");
+  await expect(page.locator("#native-context-wrapper > button")).toHaveCount(1);
+});

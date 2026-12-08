@@ -716,3 +716,27 @@ test("native Browser owns the external browser section and globe across navigati
     page.getByTestId("builtin-browser-download-dir-row"),
   ).toBeVisible();
 });
+
+test("Environment has a terminal icon and restores the original native icon on teardown", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(() => {
+    const dialog = document.createElement("div");
+    dialog.role = "dialog";
+    dialog.innerHTML =
+      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div><button data-testid="settings-nav-item-Credentials"><svg data-native-env><path d="M1 1h2"/></svg><span>Environment</span></button>';
+    document.body.append(dialog);
+  });
+  await page.evaluate(
+    fs.readFileSync(path.join(root, "common/settings-navigation.js"), "utf8"),
+  );
+  const environment = page.getByTestId("settings-nav-item-Credentials");
+  await expect(
+    environment.locator("[data-agpa-settings-icon] path"),
+  ).toHaveAttribute("d", "M4 4h16v16H4zM7 9l3 3-3 3M13 15h4");
+  await expect(environment.locator("[data-native-env]")).toBeHidden();
+  await page.evaluate(() => window.__AGSettingsNavigation.destroy());
+  await expect(environment.locator("[data-native-env]")).toBeVisible();
+  await expect(environment.locator("[data-agpa-settings-icon]")).toHaveCount(0);
+});

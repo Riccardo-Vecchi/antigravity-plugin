@@ -1,7 +1,7 @@
 /* Small, reversible additions to the native Settings navigation. */
 (() => {
  'use strict';
- const VERSION = '1.3.1';
+ const VERSION = '1.3.3';
  if (globalThis.__AGSettingsNavigation?.version === VERSION) return;
  globalThis.__AGSettingsNavigation?.destroy();
  const i18n = globalThis.__AGPAI18n;
@@ -15,6 +15,7 @@
   Notifications: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
   Browser: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c5 5 5 15 0 20-5-5-5-15 0-20Z',
   Models: 'm12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z',
+  Environment: 'M4 4h16v16H4zM7 9l3 3-3 3M13 15h4',
   Conversations: 'M21 11a8 8 0 0 1-8 8H7l-5 3 2-6a8 8 0 1 1 17-5Z',
   Shortcuts: 'M3 5h18v14H3zM6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8',
   'Provide Feedback': 'M21 11a8 8 0 0 1-8 8H7l-5 3 2-6a8 8 0 1 1 17-5ZM12 7v6M9 10h6',
@@ -23,6 +24,8 @@
   browser: 'M3 4h18v16H3zM3 9h18M6 6.5h.01M9 6.5h.01M12 6.5h.01',
   chevron: 'm9 5 7 7-7 7',
  };
+ // The native Environment page retains its earlier Credentials identifier.
+ paths.Credentials = paths.Environment;
  function icon(name) {
   const svg = document.createElementNS(NS, 'svg');
   for (const [key, value] of Object.entries({width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', 'data-agpa-settings-icon': ''})) svg.setAttribute(key, value);
@@ -54,6 +57,7 @@
   [data-agpa-settings-icon]{flex-shrink:0;opacity:.85;margin-right:3px}
   [data-testid^=settings-nav-item-]:not(.bg-sidebar-secondary)>[data-agpa-settings-icon]:not([data-project-style]){color:var(--secondary-foreground,#9d9d9d)}
   [data-agpa-native-settings-hidden]{display:none!important}
+  [data-agpa-native-environment-icon]{display:none!important}
   [data-agpa-project-folder-native]{display:none!important}
   [data-agpa-external-browser]{border-top:1px solid var(--border,#38383c);padding-top:18px;margin-top:4px}
   [data-agpa-external-browser]>h3{font:inherit;font-weight:600;margin:0 0 12px}
@@ -125,6 +129,11 @@
    if (key === 'Account') continue;
    if (paths[key]) {
     const added = button.querySelector('[data-agpa-settings-icon]');
+    if(key==='Environment'||key==='Credentials'){
+     for(const native of button.querySelectorAll(':scope > svg:not([data-agpa-settings-icon]),:scope > [data-icon]'))native.setAttribute('data-agpa-native-environment-icon','');
+     if(!added)button.prepend(icon(key));
+     continue;
+    }
     if (button.querySelector(':scope > svg:not([data-agpa-settings-icon]),:scope > [data-icon]')) added?.remove();
     else if (!added) button.prepend(icon(key));
     continue;
@@ -197,6 +206,6 @@
  globalThis.__AGSettingsNavigation = {version: VERSION, getPage(key='computer') {if(key==='browser' && browserSection?.isConnected)return browserSection;return pages.get(key)?.isConnected ? pages.get(key).firstElementChild : null;}, isOpen: (key='computer') => active === key || (key==='browser' && browserIsVisible()),
   setProjectStyles(next) {projectStyles = next || {projects:{}};schedule();},
   open(key='computer') {apply(); setActive(key);}, icon,
-  destroy() {browserSection?.remove();browserSection=null;setActive(false); stopped = true; observer.disconnect(); document.removeEventListener('click', onClick, true);window.removeEventListener('agpa:project-presentation',schedule); for(const page of pages.values())page.remove();for(const navigation of navigations.values())navigation.parentElement?.remove(); projectButton?.remove(); for (const e of document.querySelectorAll('[data-agpa-project-folder-native]')) e.removeAttribute('data-agpa-project-folder-native'); for (const e of document.querySelectorAll('[data-agpa-settings-icon]')) e.remove(); for (const e of document.querySelectorAll('[data-agpa-projects-heading],[data-agpa-projects-group]')) {e.removeAttribute('data-agpa-projects-heading');e.removeAttribute('data-agpa-projects-group');e.removeAttribute('data-collapsed');} style.remove(); delete globalThis.__AGSettingsNavigation;}};
+  destroy() {browserSection?.remove();browserSection=null;setActive(false); stopped = true; observer.disconnect(); document.removeEventListener('click', onClick, true);window.removeEventListener('agpa:project-presentation',schedule); for(const page of pages.values())page.remove();for(const navigation of navigations.values())navigation.parentElement?.remove(); projectButton?.remove(); for (const e of document.querySelectorAll('[data-agpa-project-folder-native]')) e.removeAttribute('data-agpa-project-folder-native'); for (const e of document.querySelectorAll('[data-agpa-native-environment-icon]')) e.removeAttribute('data-agpa-native-environment-icon'); for (const e of document.querySelectorAll('[data-agpa-settings-icon]')) e.remove(); for (const e of document.querySelectorAll('[data-agpa-projects-heading],[data-agpa-projects-group]')) {e.removeAttribute('data-agpa-projects-heading');e.removeAttribute('data-agpa-projects-group');e.removeAttribute('data-collapsed');} style.remove(); delete globalThis.__AGSettingsNavigation;}};
  schedule();
 })();

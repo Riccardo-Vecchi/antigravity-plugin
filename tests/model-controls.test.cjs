@@ -41,7 +41,7 @@ test('ambiguous, fixed and context-window menus keep the native UI', () => {
     assert.deepEqual(optionsFor(menuFixture(entries)), []);
 });
 test('toolbar flattening is limited to the shared native composer footer', () => {
-  const footer = {classList:{contains:name=>name==='@container/input-footer'},contains:node=>node===permission};
+  const footer = {querySelector:()=>null,classList:{contains:name=>name==='@container/input-footer'},contains:node=>node===permission};
   const left = {parentElement:footer,classList:{contains:()=>false}}, right = {parentElement:footer};
   const tail = {}, model = {parentElement:left}, permission = {parentElement:right};right.children=[permission,tail];
   const layout = layoutFor(model, permission);

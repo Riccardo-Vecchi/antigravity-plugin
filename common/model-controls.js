@@ -1,7 +1,7 @@
 /* Separate model/effort controls, delegating selection to native menu items. */
 (() => {
   "use strict";
-  const VERSION = "1.3.16";
+  const VERSION = "1.3.17";
   if (globalThis.__AGModelControls?.version === VERSION) return;
   globalThis.__AGModelControls?.destroy();
   const rules = globalThis.__AGPA_MODEL_CONTROLS__;
@@ -25,6 +25,7 @@
     "data-agpa-composer-footer",
     "data-agpa-footer-flat",
     "data-agpa-footer-model",
+    "data-agpa-footer-context",
     "data-agpa-footer-permission",
     "data-agpa-footer-tail",
     "data-agpa-effort-suffix",
@@ -444,6 +445,7 @@
         for (const node of layout.tail) mark(node, "data-agpa-footer-tail");
         mark(trigger, "data-agpa-footer-model");
         mark(permission, "data-agpa-footer-permission");
+        if (layout.context) mark(layout.context, "data-agpa-footer-context");
       }
       syncSwarm(trigger);
       if (
@@ -891,6 +893,8 @@
   [data-agpa-composer-footer]{gap:4px!important;flex-wrap:wrap}
   [data-agpa-footer-flat]{display:contents!important}
   [data-agpa-footer-model]{order:20;margin-inline-start:auto;color:var(--foreground,#ededed)!important;font-weight:500;max-width:min(52%,320px)!important}
+  [data-agpa-footer-context]{order:19;margin-inline-start:auto}
+  [data-agpa-composer-footer]:has([data-agpa-footer-context]) [data-agpa-footer-model]{margin-inline-start:0}
   [data-agpa-footer-permission]{order:1}
   [data-agpa-footer-tail]{order:40}
   [data-agpa-effort-suffix]{display:none!important}
@@ -960,16 +964,16 @@
           return false;
         return (
           target?.closest(
-            "[data-testid=model-selector-trigger],[data-testid=model-selector-panel],[role=menu],[contenteditable=true]",
+            "[data-testid=model-selector-trigger],[data-testid=context-usage-indicator],[data-testid=model-selector-panel],[role=menu],[contenteditable=true]",
           ) ||
           nodes.some(
             (node) =>
               node.nodeType === 1 &&
               (node.matches(
-                "[data-testid=model-selector-trigger],[data-testid=permissions-selector-trigger],[role=menu],[contenteditable=true]",
+                "[data-testid=model-selector-trigger],[data-testid=context-usage-indicator],[data-testid=permissions-selector-trigger],[role=menu],[contenteditable=true]",
               ) ||
                 node.querySelector(
-                  "[data-testid=model-selector-trigger],[data-testid=permissions-selector-trigger],[contenteditable=true]",
+                  "[data-testid=model-selector-trigger],[data-testid=context-usage-indicator],[data-testid=permissions-selector-trigger],[contenteditable=true]",
                 )),
           )
         );

@@ -22,19 +22,19 @@
 
 | Platform | Status |
 | --- | --- |
-| 🐧 Linux x86-64 | Verified with Antigravity App 2.38.0 on Zorin/GNOME Wayland |
-| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | Community-tested with Antigravity App 2.38.0; ongoing Windows desktop testing |
+| 🐧 Linux x86-64 | Verified with Antigravity App 2.39.0 on Zorin/GNOME Wayland |
+| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | Community-tested with Antigravity App 2.39.0; ongoing Windows desktop testing |
 | 🍎 macOS (Apple Silicon & Intel) | **Experimental**; contributor-verified on Apple Silicon with Antigravity App 2.36.0, including inspector cleanup after a failed connection. Intel and end-to-end Computer Use permissions need hardware testing |
 
 ## ✨ Features
 
 - Gemini in the same window, with external links opening in your default browser, an Antigravity return button beside Share, a right-click edit menu, and a configurable shortcut (default **Ctrl+Alt+G**).
-- Optional **Computer Use** (Cua Driver **0.73.0**) with guided setup for the whole desktop or selected apps. [Setup guide](docs/COMPUTER_USE.md).
+- Optional **Computer Use** (Cua Driver **0.73.6**) with guided setup for the whole desktop or selected apps. [Setup guide](docs/COMPUTER_USE.md).
 - **External browser** without an extension: choose a Chromium browser and connect through Google’s official Chrome DevTools tools. [Setup](docs/BROWSER_USE.md).
 - Separate model and reasoning-effort controls with a stepped slider, per-model memory, and violet styling for native **Extra**. The multi-agent button offers 🐝 **Swarm**, 🚀 **Boost**, and **Teamwork** with a colored organization chart. The button follows the mode in your draft and starts on Swarm in a new chat.
 - In **Manage models**, use the arrows to reorder each group and **Reset order** to restore catalog order. Assign an optional **Ctrl+Alt+letter** shortcut directly on a model’s row. Favorites stay at the top and hidden models remain under **Other**. The picker remembers which native **New** labels you have seen. Model details and notices stay available. Native provider icons are preserved, with element badges beside Gemini 4 models and a dedicated converging-arrow icon for **Orchestrator**. **Manage models** includes a short use case for each Gemini 4 variant.
 - **View Usage** opens a dedicated live quota popup from the expanded or compact sidebar, including outside conversations.
-- Use Antigravity's native **Context and quota indicator**, available under **Settings → Appearance → Advanced Settings** in 2.38.0. The plugin's estimated context meter is a fallback when the native indicator is unavailable. [Details](docs/CONTEXT_BUDGET.md).
+- Use Antigravity's native **Context and quota indicator**, available under **Settings → Appearance → Advanced Settings** in 2.39.0. The context counter and breakdown are entirely native; View Usage remains independently available in the sidebar. [Details](docs/CONTEXT_BUDGET.md).
 - Project icons, emoji and colors through **Project ⋯ → Edit**, shared across the sidebar, project search and project selector.
 - Expanded, compact or **Expand on hover** sidebar modes; the compact view keeps navigation and project icons visible.
 - Fixed Antigravity/Gemini icons or a Dynamic mode, including supported tray integrations.

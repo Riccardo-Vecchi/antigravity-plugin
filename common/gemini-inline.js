@@ -1,7 +1,7 @@
 /* Layout extension for the existing Gemini guest; no session or native API bridge. */
 (() => {
   'use strict';
-  const VERSION='1.2.1';
+  const VERSION='1.2.2';
   const i18n=globalThis.__AGPAI18n;
   const externalURL=globalThis.__AGPA_EXTERNAL_URL__;delete globalThis.__AGPA_EXTERNAL_URL__;
   const icon=globalThis.__AGPA_INLINE_ICON__;
@@ -17,6 +17,7 @@
   const unbind=[];
   const css=document.createElement('style');css.id='agpa-gemini-inline-styles';
   css.textContent=`
+    .agpa-gemini {inset:0!important;height:100vh!important}
     .agpa-gemini-bar {display:none!important}
     .agpa-gemini-fallback {position:absolute;top:12px;right:16px;z-index:10}
     .agpa-gemini-fallback[hidden] {display:none!important}

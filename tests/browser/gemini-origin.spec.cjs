@@ -193,6 +193,32 @@ test("a script in an opaque guest document cannot remove host-owned identity", a
   );
   await expect(page.locator("[data-agpa-guest-identity]")).toBeVisible();
 });
+test("inline Gemini fills the window instead of exposing an inert native titlebar", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.addStyleTag({
+    content: fs.readFileSync(
+      path.join(__dirname, "../../common/gemini-switch.css"),
+      "utf8",
+    ),
+  });
+  await page.evaluate(() => {
+    window.__AGGeminiSwitch = { version: "fixture" };
+    window.__AGPA_INLINE_ICON__ =
+      "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>";
+  });
+  await page.evaluate(
+    fs.readFileSync(
+      path.join(__dirname, "../../common/gemini-inline.js"),
+      "utf8",
+    ),
+  );
+  const box = await page.locator("[data-agpa-gemini]").boundingBox();
+  expect(box.y).toBe(0);
+  expect(box.height).toBe(page.viewportSize().height);
+  await expect(page.locator("[data-agpa-guest-identity]")).toBeHidden();
+});
 test("recovery buttons remain clickable with the real inline fallback styles", async ({
   page,
 }) => {

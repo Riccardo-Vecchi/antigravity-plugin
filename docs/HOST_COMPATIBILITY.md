@@ -2,6 +2,10 @@
 
 Compatibility notes for Linux, Windows and macOS, with dated verification records below.
 
+## Antigravity 2.39.0 — 8 December 2026
+
+The custom context meter, estimator and transcript hydration have been removed. The context indicator and its breakdown are entirely native and follow the native Appearance setting. Sidebar View Usage remains independent of that setting. The official Linux 2.39.0 AppImage is available alongside the archive download; existing launch integration remains applicable.
+
 ## Antigravity 2.38.0 — 4 December 2026
 
 - Reuse official provider icons, add Gemini element badges and retain a dedicated Orchestrator icon. Orchestrator shows one symbol for its chosen master and no empty native icon slot.

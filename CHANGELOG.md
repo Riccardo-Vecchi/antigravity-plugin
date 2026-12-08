@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.0 — 2026-12-08
+
+- Keep quota details exclusively in sidebar View Usage; show only the native context breakdown in the composer indicator popup.
+- Fill the Gemini view without exposing the native titlebar, keep the native context indicator beside the model, and give Environment a terminal icon.
+- Remove the custom context estimator, transcript hydration, fallback ring and popup. Use Antigravity’s native context and quota indicator while retaining standalone sidebar View Usage.
+- Update the reviewed Cua Driver to 0.73.6.
+
 ## 1.24.0 — 2026-12-04
 
 - Preserve the official provider icons introduced in Antigravity 2.38.0. Add Gemini element badges beside them and keep the dedicated Orchestrator icon.
