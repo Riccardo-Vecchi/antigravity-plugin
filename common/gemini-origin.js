@@ -4,7 +4,7 @@
  */
 (() => {
   "use strict";
-  const VERSION = "1.1.4";
+  const VERSION = "1.1.5";
   if (globalThis.__AGGeminiOrigin?.version === VERSION) return;
   globalThis.__AGGeminiOrigin?.destroy();
   const classify = globalThis.__AGPAClassifyGuestURL;
@@ -47,9 +47,11 @@
   function closeEditMenu(restoreFocus = false) {
     if (!editMenu.matches(":popover-open")) return;
     editMenu.hidePopover();
+    editMenu.replaceChildren();
     if (restoreFocus && dialog?.open) guest?.focus();
   }
   const editIcons = {
+    saveImage: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
     cut: "M6 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M6 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M8 8l12 12M8 16 20 4",
     copy: "M8 8h12v12H8zM16 5V4H4v12h1",
     paste: "M8 5H5v15h14V5h-3M8 3h8v4H8zM8 11h8m-8 4h6",
@@ -58,7 +60,16 @@
   function openEditMenu(event) {
     if (!dialog?.open || !event.params) return;
     const { editFlags = {}, isEditable, x, y } = event.params;
+    const image = event.params.mediaType === "image" && event.params.srcURL;
+    const canSave =
+      image &&
+      identity.trusted &&
+      typeof globalThis.electronNative?.downloadWebviewImage === "function" &&
+      /^(https?:\/\/|blob:https:\/\/gemini\.google\.com\/|data:image\/)/i.test(
+        image,
+      );
     const commands = [
+      ["Save image", "saveImage", canSave],
       ["Cut", "cut", isEditable && editFlags.canCut],
       ["Copy", "copy", editFlags.canCopy],
       ["Paste", "paste", isEditable],
@@ -67,7 +78,11 @@
     closeEditMenu();
     editMenu.replaceChildren();
     for (const [label, command, enabled] of commands) {
-      if (!enabled || typeof guest[command] !== "function") continue;
+      if (
+        !enabled ||
+        (command !== "saveImage" && typeof guest[command] !== "function")
+      )
+        continue;
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitem");
@@ -92,7 +107,18 @@
       item.onclick = () => {
         if (!dialog?.open || !guest?.isConnected) return;
         closeEditMenu(true);
-        guest[command]();
+        if (command === "saveImage") {
+          if (identity.trusted) {
+            const source = guest;
+            globalThis.electronNative
+              .downloadWebviewImage(source.getWebContentsId(), image)
+              .catch(() => false)
+              .then((ok) => {
+                if (!ok && source === guest && identity.trusted)
+                  source.dispatchEvent(new Event("agpa-image-download-failed"));
+              });
+          }
+        } else guest[command]();
       };
       editMenu.append(item);
     }

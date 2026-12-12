@@ -30,6 +30,14 @@ async function setup(page, mode = "normal") {
             listeners.add(cb);
             return () => listeners.delete(cb);
           },
+          async focusHub() {},
+          async elevate() {},
+          async find(key, text, opts, requestId) {
+            window.request = { key, text, opts, requestId };
+          },
+          async stopFind(key, reason) {
+            window.stopped = [key, reason];
+          },
           async acquire(req) {
             tabKey = req.tabKey;
             calls.push(["acquire", req]);
@@ -59,11 +67,27 @@ async function setup(page, mode = "normal") {
             calls.push(["control", key, what]);
           },
         },
+        onWebviewDownloadProgress(cb) {
+          window.download = cb;
+          return () => delete window.download;
+        },
+        async downloadWebviewImage(id, url) {
+          window.image = [id, url];
+          return !window.rejectImage;
+        },
+        async showWebviewDownloadInFolder(id) {
+          window.revealed = id;
+          return true;
+        },
         async executeJavaScriptInIsolatedWorld(id, world, code) {
           if (code.includes("?.takeAction()")) return action;
           window.signal = code.match(/"signal":"([^"]+)"/)?.[1];
           return { installed: true };
         },
+      };
+      window.openTool = (tool) => {
+        action = { tool };
+        window.emit("console-message", { message: window.signal });
       };
       window.returnClick = () => {
         action = { back: true };
@@ -86,7 +110,12 @@ async function setup(page, mode = "normal") {
   await page.evaluate(
     `window.__AGPAClassifyGuestURL=${classifyGuestURL};window.__AGPACreateShortcutRules=${createShortcutRules};window.__AGPA_EXTERNAL_URL__=${externalURL};`,
   );
-  for (const name of ["gemini-switch", "gemini-origin", "gemini-inline"])
+  for (const name of [
+    "gemini-switch",
+    "gemini-origin",
+    "gemini-tools",
+    "gemini-inline",
+  ])
     await page.evaluate(source(name + ".js"));
   await page.locator("[data-agpa-open-gemini]").click();
 }
@@ -232,4 +261,157 @@ test("native view skips the initial redundant size update and tracks actual resi
   expect(await sizes()).toEqual([]);
   await page.setViewportSize({ width: 877, height: 640 });
   await expect.poll(sizes).toEqual([877]);
+});
+
+async function openTools(page, tool) {
+  await setup(page);
+  await page.evaluate((t) => {
+    window.emit("did-navigate", { url: "https://gemini.google.com/app" });
+    window.emit("dom-ready");
+    if (t) window.openTool(t);
+  }, tool);
+  return page.locator(".agpa-gemini-tools");
+}
+
+test("find ignores outdated and unrelated results, steps in both directions and clears on navigation", async ({
+  page,
+}) => {
+  const bar = await openTools(page, "find"),
+    input = bar.getByRole("searchbox");
+  await expect(input).toBeFocused();
+  await input.fill("abc");
+  await expect
+    .poll(() => page.evaluate(() => window.request?.text))
+    .toBe("abc");
+  const req = await page.evaluate(() => window.request);
+  expect(req.opts).toEqual({ findNext: true, forward: true, matchCase: false });
+  await page.evaluate(() => {
+    const result = {
+      requestId: window.request.requestId,
+      matches: 42,
+      activeMatchOrdinal: 2,
+      finalUpdate: true,
+    };
+    window.emit("found-in-page", { result, tabKey: "agpa-gemini-other" });
+    window.emit("found-in-page", { result, webContentsId: 999 });
+    window.emit("found-in-page", { result: { ...result, requestId: 1 } });
+  });
+  await expect(bar.locator("output")).toHaveText("…");
+  await page.evaluate(() =>
+    window.emit("found-in-page", {
+      result: {
+        requestId: window.request.requestId,
+        activeMatchOrdinal: 1,
+        matches: 2,
+        finalUpdate: true,
+      },
+    }),
+  );
+  await expect(bar.locator("output")).toHaveText("1 / 2");
+  await input.press("Enter");
+  expect(await page.evaluate(() => window.request.opts)).toMatchObject({
+    forward: true,
+    findNext: false,
+  });
+  await input.press("Shift+Enter");
+  expect(await page.evaluate(() => window.request.opts.forward)).toBe(false);
+  await page.evaluate(() =>
+    window.download({
+      id: "dl",
+      state: "completed",
+      webContentsId: 123,
+      filename: "photo.png",
+    }),
+  );
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(bar).toBeHidden();
+  expect(await page.evaluate(() => window.stopped)).toEqual([
+    req.key,
+    "clearSelection",
+  ]);
+  await page.evaluate(() => window.openTool("find"));
+  await expect(input).toHaveValue("");
+  await page.evaluate(() =>
+    window.emit("did-start-navigation", { url: "https://accounts.google.com" }),
+  );
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => window.openTool("downloads"));
+  await expect(bar).toBeHidden();
+});
+
+test("downloads keep only the guest's recent user files and reveal by opaque ID", async ({
+  page,
+}) => {
+  const bar = await openTools(page);
+  await page.evaluate(() => {
+    const dl = {
+      id: "dl",
+      state: "completed",
+      webContentsId: 123,
+      filename: "wrong",
+    };
+    window.download({ ...dl, isAgentDownload: true });
+    window.download({ ...dl, webContentsId: 41 });
+  });
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => {
+    for (let i = 0; i < 11; i++)
+      window.download({
+        id: "dl" + i,
+        state: "completed",
+        webContentsId: 25,
+        openerWebContentsId: 123,
+        savePath: "/private/test" + i + ".txt",
+      });
+    window.download({
+      id: "dl10",
+      webContentsId: 123,
+      state: "completed",
+      filename: "wrong",
+    });
+  });
+  await expect(bar).toContainText("test10.txt");
+  await bar.getByText("Show in folder").click();
+  expect(await page.evaluate(() => window.revealed)).toBe("dl10");
+  await page.evaluate(() => window.openTool("downloads"));
+  await expect(bar.getByText("Show in folder")).toHaveCount(10);
+  await expect(bar).not.toContainText(/wrong|private|test0\.txt/);
+  await page.evaluate(() =>
+    window.download({
+      id: "dl11",
+      state: "cancelled",
+      webContentsId: 123,
+      filename: "no.txt",
+    }),
+  );
+  await expect(bar).toContainText("Download cancelled");
+  await page.evaluate(() => window.__AGGeminiInline.destroy());
+  await expect(bar).toHaveCount(0);
+  expect(await page.evaluate(() => typeof window.download)).toBe("undefined");
+});
+
+test("save image uses the owned browser view and reports a rejected download", async ({
+  page,
+}) => {
+  const bar = await openTools(page);
+  const menu = page.getByRole("menuitem", { name: "Save image" });
+  await page.evaluate(() =>
+    window.emit("context-menu", {
+      params: { mediaType: "image", srcURL: "file:///not-allowed" },
+    }),
+  );
+  await expect(menu).toHaveCount(0);
+  await page.evaluate(() => {
+    window.rejectImage = true;
+    window.emit("context-menu", {
+      params: { mediaType: "image", srcURL: "https://example.org/a.png" },
+    });
+  });
+  await menu.click();
+  expect(await page.evaluate(() => window.image)).toEqual([
+    123,
+    "https://example.org/a.png",
+  ]);
+  await expect(bar).toContainText("Download interrupted");
 });

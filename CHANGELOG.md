@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.27.0 — 2026-12-12
+
+- Search the loaded Gemini page with Ctrl/Cmd+F. See match counts, move forward or back with Enter or Shift+Enter, and press Esc to return to the page.
+- Show the ten most recent Gemini downloads with Ctrl/Cmd+J. Check their status and reveal completed files in their folder. The list stays in memory for the current view.
+- Keep explicit downloads in the signed-in Gemini session and add Save image to the context menu. Ordinary external links still open in the default browser.
+- Translate the new controls into all seven supported languages. Add browser tests for search, download events, link handling and cleanup.
+
 ## 1.26.0 — 2026-12-12
 
 - Restore the plugin connection on Antigravity 2.40.0. Accept the new local HTTP origin on 127.0.0.1 with an explicit port and retain HTTPS compatibility for earlier builds (#12).

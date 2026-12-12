@@ -65,6 +65,10 @@ The initial localization inspection on Antigravity 2.26.0 found an English inter
 
 On Antigravity 2.40, use **Alt+Left** and **Alt+Right** inside Gemini to move through its history. **F5** or **Ctrl+R** (**Cmd+R** on macOS) reloads the page and may discard unsent text. Use **Ctrl+Alt+G** to switch views while keeping the page open.
 
+- **Ctrl+F** (**Cmd+F** on macOS) searches text loaded in the current Gemini page. Use **Enter** and **Shift+Enter** to move between matches. **Esc** clears the search and returns focus to Gemini. Load older messages first if you need to search them.
+- **Ctrl+J** (**Cmd+J** on macOS) shows the ten most recent downloads from this Gemini view. Choose **Show in folder** to locate a completed file. The list lives in memory and clears when the view is destroyed or the plugin reloads.
+- Right-click an image and choose **Save image**. Antigravity handles file saving and chooses the destination. Explicit download links stay in the embedded session. Ordinary external links still open in your default browser.
+
 Gemini runs in an isolated persistent session. Antigravity 2.40 uses a dedicated native browser view. Earlier versions use Electron’s webview. The new session does not import cookies from the old one, so you may need to sign in again after upgrading. User-initiated external links open in the default system browser; sign-in redirects remain in the embedded session. This does not enable popups or copy browser credentials. Returning to Antigravity keeps that guest mounted, preserving the page and unsent draft. The native app stays mounted as well.
 
 Sign in to Google inside the embedded website on first use. Browser cookies and passwords are not imported, and native Antigravity credentials are not reused. Google controls website availability, account checks, and whether embedded sign-in is accepted. A Google prompt may need the normal **Resend** action; this project does not bypass authentication.

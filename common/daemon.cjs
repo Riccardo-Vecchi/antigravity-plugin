@@ -33,7 +33,9 @@ const SWITCH_CSS = fs.readFileSync(
   "utf8",
 );
 const compatibility = require("./compatibility.cjs");
-const INLINE = fs.readFileSync(path.join(BASE, "gemini-inline.js"), "utf8");
+const INLINE = ["gemini-tools.js", "gemini-inline.js"]
+  .map((file) => fs.readFileSync(path.join(BASE, file), "utf8"))
+  .join("\n");
 const GEMINI_ORIGIN = fs.readFileSync(
   path.join(BASE, "gemini-origin.js"),
   "utf8",

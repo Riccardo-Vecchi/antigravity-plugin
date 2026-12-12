@@ -184,3 +184,47 @@ test("native Gemini keyboard navigation stays in the guest and respects modified
   await expect(page).toHaveURL(/#two$/);
   expect(loads).toBe(2);
 });
+
+test("Ctrl+F and Ctrl+J queue only explicit guest commands and authenticated attachments stay in the guest", async ({
+  page,
+}) => {
+  await page.route("https://gemini.google.com/**", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: '<a download href="https://example.org/attachment">File</a>',
+    }),
+  );
+  await page.route("https://example.org/attachment", (r) =>
+    r.fulfill({
+      headers: { "Content-Disposition": 'attachment; filename="test.txt"' },
+      contentType: "text/plain",
+      body: "attachment",
+    }),
+  );
+  await page.goto("https://gemini.google.com/app");
+  await page.evaluate(
+    `(${install})({nativeView:true,icon:'data:,',signal:'native-wake',returnLabel:'Return'},${createShortcutRules.toString()},${externalURL.toString()})`,
+  );
+  await page.keyboard.press("Control+f");
+  await page.keyboard.press("Control+j");
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "f", ctrlKey: true }),
+    ),
+  );
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByText("File").click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("test.txt");
+  expect(fs.readFileSync(await file.path(), "utf8")).toBe("attachment");
+  expect(
+    await page.evaluate(() =>
+      Array.from(
+        { length: 3 },
+        () => window.__agpaInlineReturn.takeAction() ?? null,
+      ),
+    ),
+  ).toEqual([{ tool: "find" }, { tool: "downloads" }, null]);
+  expect(page.url()).toBe("https://gemini.google.com/app");
+});

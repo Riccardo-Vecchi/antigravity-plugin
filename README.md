@@ -6,7 +6,7 @@
 
 # 🧩 Antigravity Plugin
 
-[![Version 1.26.0](https://img.shields.io/badge/version-1.26.0-blue)](CHANGELOG.md)
+[![Version 1.27.0](https://img.shields.io/badge/version-1.27.0-blue)](CHANGELOG.md)
 [![Checks](https://github.com/Riccardo-Vecchi/antigravity-plugin/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Riccardo-Vecchi/antigravity-plugin/actions/workflows/checks.yml)
 [![Linux verified](https://img.shields.io/badge/Linux-verified-brightgreen)](docs/CONFIGURATION.md)
 [![Windows supported](https://img.shields.io/badge/Windows-supported-brightgreen)](windows/README.md)
@@ -28,7 +28,8 @@
 
 ## ✨ Features
 
-- Gemini in the same window, with external links opening in your default browser, an Antigravity return button beside Share, a right-click edit menu, and a configurable shortcut (default **Ctrl+Alt+G**). Antigravity 2.40 uses a new isolated browser session. You may need to sign in to Gemini again.
+- Gemini in the same window, with external links opening in your default browser, an Antigravity return button beside Share, a right-click menu for editing and saving images, and a configurable shortcut (default **Ctrl+Alt+G**). Antigravity 2.40 uses a new isolated browser session. You may need to sign in to Gemini again.
+- [Find and downloads in Gemini](docs/CONFIGURATION.md#gemini-sessions-and-switching). Use **Ctrl+F** to search the current page and **Ctrl+J** to see recent downloads and locate them on disk. On macOS, use **Cmd** instead of **Ctrl**.
 - Optional **Computer Use** (Cua Driver **0.73.7**) with guided setup for the whole desktop or selected apps. [Setup guide](docs/COMPUTER_USE.md).
 - **External browser** without an extension: choose a Chromium browser and connect through Google’s official Chrome DevTools tools. [Setup](docs/BROWSER_USE.md).
 - Separate model and reasoning-effort controls with a stepped slider, per-model memory, and violet styling for native **Extra**. The multi-agent button offers 🐝 **Swarm**, 🚀 **Boost**, and **Teamwork** with a colored organization chart. The button follows the mode in your draft and starts on Swarm in a new chat.

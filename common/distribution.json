@@ -9,6 +9,7 @@
     "common/window-polling.cjs",
     "common/desktop-icon.cjs",
     "common/gemini-inline.js",
+    "common/gemini-tools.js",
     "common/gemini-switch.css",
     "common/gemini-switch.js",
     "common/i18n.js",

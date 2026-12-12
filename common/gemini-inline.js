@@ -1,7 +1,7 @@
 /* Layout extension for the existing Gemini guest; no session or native API bridge. */
 (() => {
   'use strict';
-  const VERSION='1.2.7';
+  const VERSION='1.2.8';
   const i18n=globalThis.__AGPAI18n;
   const externalURL=globalThis.__AGPA_EXTERNAL_URL__;delete globalThis.__AGPA_EXTERNAL_URL__;
   const icon=globalThis.__AGPA_INLINE_ICON__;
@@ -9,6 +9,7 @@
   if(globalThis.__AGGeminiInline?.version===VERSION)return;
   globalThis.__AGGeminiInline?.destroy();
   if(!icon||!globalThis.__AGGeminiSwitch)return;
+  const createTools=globalThis.__AGPACreateGeminiTools;delete globalThis.__AGPACreateGeminiTools;
   const WORLD=6731;
   const shortcutFactory=globalThis.__AGPACreateShortcutRules;
   let toggleShortcut=globalThis.__AGPA_TOGGLE_SHORTCUT__;
@@ -78,7 +79,7 @@
   function installInGuest(settings,createRules,validateExternal){
     if(location.origin!=='https://gemini.google.com')return {installed:false};
     const rules=createRules();
-    const VERSION='1.2.4';
+    const VERSION='1.2.5';
     const old=globalThis.__agpaInlineReturn;
     if(old?.version===VERSION){old.configure(settings);return old.status();}
     old?.destroy();
@@ -98,19 +99,24 @@
     const image=document.createElement('img');image.src=current.icon;image.alt='';image.width=20;image.height=20;
     const label=document.createElement('span');label.textContent='Antigravity';button.append(image,label);
     const pending = [];
-    function notify(url) {
+    function notify(url,tool) {
       // The native browser forwards only warning/error events. Send a wakeup
       // without a URL and keep the action in this isolated world until read.
       if (current.nativeView) {
         if(pending.length>=8) pending.shift();
-        pending.push(url ? {url} : {back:true});
+        pending.push(tool ? {tool} : url ? {url} : {back:true});
         console.warn(current.signal);
-      } else console.info(current.signal+(url?':external:'+JSON.stringify(url):''));
+      } else console.info(current.signal+(tool?':tool:'+tool:url?':external:'+JSON.stringify(url):''));
     }
     const activate=e=>{e.preventDefault();e.stopImmediatePropagation();notify();};
     const shortcut=e=>{
-      if(rules.matches(e,current.toggleShortcut))return activate(e);
-      if(!current.nativeView||!e.isTrusted||e.isComposing||e.repeat||e.shiftKey||e.getModifierState?.('AltGraph'))return;
+      if(current.toggleShortcut&&rules.matches(e,current.toggleShortcut))return activate(e);
+      if(!e.isTrusted||e.isComposing||e.repeat||e.shiftKey||e.getModifierState?.('AltGraph'))return;
+      if(!e.altKey&&e.ctrlKey!==e.metaKey&&['f','j'].includes(e.key.toLowerCase())){
+        e.preventDefault();e.stopImmediatePropagation();
+        return notify(null,e.key.toLowerCase()==='f'?'find':'downloads');
+      }
+      if(!current.nativeView)return;
       // Keep navigation local to the Gemini tab, even when the host has its own history.
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
         e.preventDefault();e.stopImmediatePropagation();
@@ -126,7 +132,9 @@
     function externalLink(event){
       if(!event.isTrusted||!([0,1].includes(event.button))||typeof validateExternal!=='function')return;
       const link=event.composedPath().find(node=>node?.tagName==='A'&&node.href);
-      if(!link)return;
+      // Leave explicit downloads (including authenticated attachment redirects)
+      // with the guest's own session and native download policy.
+      if(!link||link.hasAttribute('download'))return;
       const url=validateExternal(link.href);if(!url)return;
       const parsed=new URL(url);
       // Sign-in redirects need the embedded session; other outbound links use
@@ -223,6 +231,8 @@
     if(tracked===guest)return;
     for(const remove of unbind)remove();unbind.length=0;
     tracked=guest;installed=false;fallback.hidden=false;
+    const tools=createTools?.(guest,dialog,i18n);
+    if(tools)unbind.push(()=>tools.destroy());
     const listen=(type,fn)=>{guest.addEventListener(type,fn);unbind.push(()=>guest.removeEventListener(type,fn));};
     listen('dom-ready',inject);listen('did-navigate',inject);listen('did-navigate-in-page',inject);
     listen('console-message',event=>{
@@ -230,12 +240,14 @@
         if(event.message!==signal || !dialog.open)return;
         isolated("location.origin==='https://gemini.google.com' && globalThis.__agpaInlineReturn?.takeAction()").then(action=>{
           if(destroyed||tracked!==guest||!dialog.open||!action)return;
+          if(action.tool)return tools?.open(action.tool);
           if(action.back)return returnToApp();
           const url=externalURL(action.url);
           if(url)return globalThis.electronNative?.openExternal(url);
         }).catch(()=>{});
         return;
       }
+      if(event.message.startsWith(signal+':tool:'))return tools?.open(event.message.slice(signal.length+6));
       if(event.message===signal){returnToApp();return;}
       if(!event.message.startsWith(signal+':external:'))return;
       try{if(new URL(guest.getURL()).origin!=='https://gemini.google.com')return;
