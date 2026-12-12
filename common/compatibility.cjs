@@ -2,7 +2,7 @@
 // This function is serialized into the native local page. It reads only UI hooks.
 function probe(version,expected={}){
  const exists=selector=>!!document.querySelector(selector);
- const local=globalThis.top===globalThis&&/^https:\/\/127\.0\.0\.1:\d+$/.test(location.origin);
+ const local=globalThis.top===globalThis&&/^https?:\/\/127\.0\.0\.1:\d+$/.test(location.origin);
  const settingsOpen=exists('[role=dialog][aria-label=Settings]')||exists('[data-testid=settings-nav-item-App]');
  const native={
   interface:local&&exists('[data-testid=sidebar-toggle]')&&exists('[data-testid=settings-button]')&&(exists('[data-testid=titlebar-more-actions]')||exists('[data-testid=pane-titlebar-toolbar]')),

@@ -420,7 +420,7 @@ class Client {
         `JSON.stringify({origin:location.origin,top:globalThis.top===globalThis,version:globalThis.__AGProjectAppearance?.version})`,
       );
       const data = JSON.parse(state || "{}");
-      if (!data.top || !/^https:\/\/127\.0\.0\.1:\d+$/.test(data.origin))
+      if (!data.top || !/^https?:\/\/127\.0\.0\.1:\d+$/.test(data.origin))
         return;
       this.origin = data.origin;
 
