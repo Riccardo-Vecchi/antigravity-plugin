@@ -147,6 +147,13 @@ test("native discovery accepts origin-only pages and rejects guests and foreign 
     nativePageTarget({ ...target, url: target.url + "/c/example" }, "33723"),
     true,
   );
+  assert.equal(
+    nativePageTarget(
+      { ...target, url: "http://127.0.0.1:46275/c/example" },
+      "33723",
+    ),
+    true,
+  );
   for (const patch of [
     { type: "webview" },
     { type: "iframe" },

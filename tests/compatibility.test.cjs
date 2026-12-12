@@ -27,3 +27,9 @@ test('removed technical readiness card is not a compatibility requirement',()=>{
  assert.equal(data.added.settings,true);
  assert.equal(assess(data,'1.7.0').state,'compatible');
 });
+
+test('local http://127.0.0.1 origin is accepted alongside https',()=>{
+ const context={document:{querySelector:s=>['[data-testid=sidebar-toggle]','[data-testid=settings-button]','[data-testid=pane-titlebar-toolbar]'].includes(s)?{}:null},location:{origin:'http://127.0.0.1:1234'},electronNative:{executeJavaScriptInIsolatedWorld(){}}};context.top=context;vm.createContext(context);
+ const data=vm.runInContext(`(${probe.toString()})('1.7.0')`,context);
+ assert.equal(data.native.interface,true);
+});

@@ -20,7 +20,7 @@ function nativePageTarget(target, port) {
     const page = new URL(target.url);
     const socket = new URL(loopbackSocket(target.webSocketDebuggerUrl));
     return (
-      page.protocol === "https:" &&
+      (page.protocol === "https:" || page.protocol === "http:") &&
       page.hostname === "127.0.0.1" &&
       !!page.port &&
       !page.username &&
