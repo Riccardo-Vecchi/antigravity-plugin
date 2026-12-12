@@ -9,7 +9,10 @@ const core = require("../common/plugin-update-core.cjs"),
   { createUpdater } = require("../common/plugin-update.cjs"),
   { build } = require("../scripts/build-update.cjs");
 const root = path.resolve(__dirname, "..");
-let packages;
+let packages, temporarySource;
+test.after(async () => {
+  if (temporarySource) await fs.rm(temporarySource, { recursive: true, force: true });
+});
 async function folder(t) {
   const p = await fs.mkdtemp(path.join(os.tmpdir(), "agpa-updater-"));
   t.after(() => fs.rm(p, { recursive: true, force: true }));
@@ -24,7 +27,7 @@ async function fixture(t) {
     const current=require('../common/versions.cjs').suite;
     if(core.version(current).preview){
       sourceRoot=await fs.mkdtemp(path.join(os.tmpdir(),'agpa-update-source-'));
-      test.after(()=>fs.rm(sourceRoot,{recursive:true,force:true}));
+      temporarySource=sourceRoot;
       const manifest=require('../common/distribution.json');
       for(const name of new Set([...manifest.common,...manifest.linux,...manifest.windows,...manifest.macos])){const target=path.join(sourceRoot,name);await fs.mkdir(path.dirname(target),{recursive:true});await fs.copyFile(path.join(root,name),target);}
       const versions=await fs.readFile(path.join(sourceRoot,'common/versions.cjs'),'utf8');

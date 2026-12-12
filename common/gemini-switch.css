@@ -14,3 +14,12 @@
     .agpa-gemini-tool:disabled {opacity:.35;cursor:default}
     .agpa-gemini webview {display:flex;flex:1;min-height:0;width:100%;background:#111}
     @media(max-width:650px){.agpa-gemini-state{display:none}.agpa-gemini-origin{flex:1}.agpa-gemini-bar{padding:0 8px;gap:4px}}
+
+    [data-agpa-gemini-view] {flex:1;min-height:0;width:100%}
+    html:has(.agpa-gemini[open] [data-agpa-gemini-view]),
+    body:has(.agpa-gemini[open] [data-agpa-gemini-view]),
+    .agpa-gemini:has([data-agpa-gemini-view]) {background:transparent!important}
+    body:has(.agpa-gemini[open] [data-agpa-gemini-view]) > :not(.agpa-gemini) {opacity:0!important;pointer-events:none!important}
+    .agpa-gemini-recovery {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;height:100%;background:var(--background,#111)}
+    .agpa-gemini-recovery .agpa-gemini-state {display:block;flex:none}
+    .agpa-gemini-recovery .agpa-gemini-tool {width:auto;padding:0 12px;font-size:13px;border:1px solid var(--border,#444)}

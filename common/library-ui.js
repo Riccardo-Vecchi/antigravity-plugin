@@ -1,7 +1,7 @@
 /* Artifact library layered over the native pane, preserving its conversation. */
 (() => {
   "use strict";
-  const VERSION = "1.3.5";
+  const VERSION = "1.3.6";
   globalThis.__AGLibrary?.destroy();
   const i18n = globalThis.__AGPAI18n;
   const createPicker = globalThis.__AGPA_LIBRARY_PICKER__;
@@ -189,6 +189,8 @@
     filterControl?.close();
     sortControl?.close();
     if (panel) panel.hidden = true;
+    resizeObserver.disconnect();
+    observedPanel = observedRail = null;
     closePreview();
     button?.removeAttribute("aria-current");
     if (opener?.isConnected) opener.focus();
@@ -1123,7 +1125,7 @@
   }
   function apply() {
     if (stopped || !enabled) return;
-    observeLayout();
+    if (panel && !panel.hidden) observeLayout();
     const source = document.querySelector("[data-testid=automations-button]");
     if (source !== navigationSource) {
       navigationObserver.disconnect();
@@ -1170,7 +1172,15 @@
     });
   };
   const navigationObserver = new MutationObserver(schedule);
-  const observer = new MutationObserver(schedule);
+  const observer = new MutationObserver((records) => {
+    if (
+      globalThis.__AGPAAffectsRegion?.(
+        records,
+        "[data-testid=app-icon-new-conversation-button],[data-testid=sidebar-toggle],[data-testid=settings-button],[data-agpa-rail],[data-testid=automations-button],[data-testid=agpa-library-button],[data-testid=pane-titlebar-toolbar]",
+      ) !== false
+    )
+      schedule();
+  });
   observer.observe(document.body, {
     subtree: true,
     childList: true,
@@ -1240,12 +1250,8 @@
       navigationSource = null;
       items = [];
       grid?.replaceChildren();
-      resizeObserver.disconnect();
-      thumbnailObserver.disconnect();
-      stopThumbnailWorker();
       thumbnailCache.clear();
       thumbnailCacheBytes = 0;
-      observedPanel = observedRail = null;
     } else apply();
   }
   globalThis.__AGLibrary = {

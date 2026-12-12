@@ -1,7 +1,7 @@
 /* Guided desktop access in a dedicated native Settings page. */
 (() => {
  'use strict';
- const VERSION = '1.5.2';
+ const VERSION = '1.5.3';
  if (globalThis.__AGComputerUse?.version === VERSION) return;
  globalThis.__AGComputerUse?.destroy();
  const i18n = globalThis.__AGPAI18n;
@@ -374,7 +374,9 @@
  `});
  document.head.append(style);
  function schedule() {if (scheduled || destroyed) return;scheduled = true;queueMicrotask(() => {scheduled = false;apply();});}
- const observer = new MutationObserver(schedule);observer.observe(document.body, {subtree: true, childList: true});
+ const observer = new MutationObserver((records) => {
+    if (globalThis.__AGPAAffectsRegion?.(records, "[data-agpa-plugin-page=computer]") !== false) schedule();
+  });observer.observe(document.body, {subtree: true, childList: true});
  let polling = false;
  async function pollStatus() {
   if (polling || busy || destroyed) return;
@@ -391,7 +393,7 @@
   } finally {polling = false;}
  }
  const interval = setInterval(() => {
-  if (section?.isConnected && globalThis.__AGSettingsNavigation?.isOpen()) void pollStatus();
+  if (!document.hidden && section?.isConnected && globalThis.__AGSettingsNavigation?.isOpen()) void pollStatus();
  }, 1500);
  function dismissRemoval(event) {
   const dialog = section?.querySelector('dialog[open]');

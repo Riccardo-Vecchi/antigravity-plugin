@@ -4,7 +4,7 @@
  */
 (() => {
   "use strict";
-  const VERSION = "1.1.2";
+  const VERSION = "1.1.4";
   if (globalThis.__AGGeminiOrigin?.version === VERSION) return;
   globalThis.__AGGeminiOrigin?.destroy();
   const classify = globalThis.__AGPAClassifyGuestURL;
@@ -98,11 +98,15 @@
     }
     if (!editMenu.childElementCount) return;
     editMenu.showPopover();
+    guest.setMenuOpen?.(true);
     const bounds = guest.getBoundingClientRect();
     editMenu.style.left = `${Math.max(0, Math.min(bounds.left + (x || 0), innerWidth - editMenu.offsetWidth))}px`;
     editMenu.style.top = `${Math.max(0, Math.min(bounds.top + (y || 0), innerHeight - editMenu.offsetHeight))}px`;
     editMenu.firstElementChild.focus({ preventScroll: true });
   }
+  editMenu.addEventListener("beforetoggle", (e) => {
+    if (e.newState === "closed") guest?.setMenuOpen?.(false);
+  });
   editMenu.addEventListener("keydown", (event) => {
     const items = [...editMenu.children];
     const index = items.indexOf(document.activeElement);
@@ -175,7 +179,9 @@
   }
   function adopt() {
     if (stopped) return;
-    const next = document.querySelector("[data-agpa-gemini] webview");
+    const next = document.querySelector(
+      "[data-agpa-gemini] :is(webview,[data-agpa-gemini-view])",
+    );
     if (next === guest) return;
     detach();
     if (!next) {
@@ -223,12 +229,21 @@
     read();
   }
   back.addEventListener("click", () => {
-    if (guest?.isConnected) guest.src = "https://gemini.google.com/";
+    if (guest?.returnToGemini) guest.returnToGemini();
+    else if (guest?.isConnected) guest.src = "https://gemini.google.com/";
   });
   native.addEventListener("click", () => {
     document.querySelector("[data-agpa-return-antigravity]")?.click();
   });
-  const observer = new MutationObserver(adopt);
+  const observer = new MutationObserver((records) => {
+    if (
+      globalThis.__AGPAAffectsRegion?.(
+        records,
+        "[data-agpa-gemini],webview",
+      ) !== false
+    )
+      adopt();
+  });
   observer.observe(document.body, { subtree: true, childList: true });
   const unsubscribe = i18n.subscribe(paint);
   globalThis.__AGGeminiOrigin = {

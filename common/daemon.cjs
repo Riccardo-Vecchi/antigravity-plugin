@@ -4,6 +4,10 @@ const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
 const BASE = __dirname;
+const {
+  createWindowPolling,
+  HIDDEN_PROBE_MS,
+} = require("./window-polling.cjs");
 const { connect, nativePageTarget } = require("./cdp-connection.cjs");
 const { createGeminiLinks, externalURL } = require("./gemini-links.cjs");
 const diagnostic = require("./diagnostics.cjs").createDiagnostics();
@@ -136,6 +140,9 @@ const pluginControl = require("./plugin-control.cjs").createControl({
   pausePresentation: () => desktopIcon.pause(),
   resumePresentation: () => desktopIcon.resume(),
   onChange: async (enabled) => {
+    library.setEnabled(
+      enabled && workspacePreferences.current().libraryEnabled,
+    );
     if (enabled) pluginUpdate?.start();
     else pluginUpdate?.close();
     for (const c of clients.values()) {
@@ -190,11 +197,11 @@ const SIDEBAR_LAYOUT_VERSION =
     .update(fs.readFileSync(path.join(BASE, "sidebar-layout.cjs")))
     .digest("hex")
     .slice(0, 16);
-const I18N_VERSION = versions.i18n;
-const APP_SETTINGS_VERSION = versions.settings;
-const APPEARANCE_VERSION = versions.appearance;
-const SWITCH_VERSION = versions.geminiSwitch;
-const INLINE_VERSION = versions.inline;
+const {
+  rendererProbe,
+  regionFilterVersion,
+  installRegionFilter,
+} = require("./renderer-state.cjs");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ICONS = new Set(
   "folder terminal code monitor server chip cloud robot settings wrench briefcase book notebook graduation pencil pen music film atom palette stethoscope puzzle leaf shopping chart money dumbbell scales globe plane heart paw flask brain flower home camera phone shield rocket gamepad coffee bicycle lightbulb flag tree mail star".split(
@@ -203,7 +210,6 @@ const ICONS = new Set(
 );
 let config = { version: 1, projects: {} };
 let stopping = false,
-  polling = false,
   writeChain = Promise.resolve(),
   lastState = "",
   configMtime = 0;
@@ -297,8 +303,23 @@ async function commit(projectId, style) {
   log("appearance.saved");
   return next;
 }
+// A single allowlist controls registration and dispatch. Only the update
+// binding stays available to turn a disabled plugin back on.
+const bindings = new Map([
+  ["__agpaPersist", ["onBinding", "appearance"]],
+  ["__agpaModelPreferences", ["onModels", "models"]],
+  ["__agpaLibrary", ["onLibrary", "library"]],
+  ["__agpaAppSettings", ["onAppSettings", "preferences"]],
+  ["__agpaPluginUpdate", ["onPluginUpdate", "updates"]],
+  ["__agpaComputerUse", ["onComputerUse", "computer_use"]],
+  ["__agpaCompanion", ["onCompanion", "companion"]],
+]);
+
 class Client {
-  constructor(target, key) {
+  constructor(target, key, wake = () => {}) {
+    this.wake = wake;
+    this.hidden = false;
+    this.nextProbe = 0;
     this.target = target;
     this.key = key;
     this.contexts = new Map();
@@ -319,47 +340,15 @@ class Client {
           this.contexts.set(m.params.context.id, m.params.context);
         if (m.method === "Runtime.executionContextDestroyed")
           this.contexts.delete(m.params.executionContextId);
-        if (m.method === "Runtime.executionContextsCleared")
+        if (m.method === "Runtime.executionContextsCleared") {
           this.contexts.clear();
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaModelPreferences"
-        )
-          this.onModels(m.params).catch(() => log("models.rejected"));
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaLibrary"
-        )
-          this.onLibrary(m.params).catch(() => log("library.rejected"));
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaPersist"
-        )
-          this.onBinding(m.params).catch((e) => log("appearance.rejected", e));
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaPluginUpdate"
-        )
-          this.onPluginUpdate(m.params).catch(() => log("updates.rejected"));
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaAppSettings"
-        )
-          this.onAppSettings(m.params).catch((e) =>
-            log("preferences.rejected", e),
-          );
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaCompanion"
-        )
-          this.onCompanion(m.params).catch(() => log("companion.rejected"));
-        if (
-          m.method === "Runtime.bindingCalled" &&
-          m.params.name === "__agpaComputerUse"
-        )
-          this.onComputerUse(m.params).catch(() =>
-            log("computer_use.rejected"),
-          );
+          this.origin = null;
+          this.hidden = false;
+          this.wake();
+        }
+        if (m.method === "Page.windowOpen" && this.hidden) this.wake();
+        if (m.method === "Runtime.bindingCalled")
+          this.dispatchBinding(m.params);
       },
       onClose: () => {
         this.contexts.clear();
@@ -373,15 +362,8 @@ class Client {
     await this.call("Page.enable");
     this.frameId = (await this.call("Page.getFrameTree")).frameTree.frame.id;
     await this.call("Runtime.enable");
-    await this.call("Runtime.addBinding", { name: "__agpaPersist" });
-    await this.call("Runtime.addBinding", { name: "__agpaModelPreferences" });
-    await this.call("Runtime.addBinding", { name: "__agpaLibrary" });
-    await this.call("Runtime.addBinding", { name: "__agpaAppSettings" });
-    await this.call("Runtime.addBinding", { name: "__agpaPluginUpdate" });
-    await this.call("Runtime.addBinding", { name: "__agpaComputerUse" });
-    await this.call("Runtime.addBinding", { name: "__agpaCompanion" });
     await this.ensure();
-    if (pluginControl.enabled) {
+    if (this.origin && pluginControl.enabled) {
       await desktopIcon.ensureTray();
       await desktopIcon.setView(
         await this.evaluate(
@@ -412,30 +394,30 @@ class Client {
       throw Error(r.result?.description || r.exceptionDetails.text);
     return r.result?.value;
   }
+  // Only routine checks may be deferred. Repairs and preference changes
+  // must still reach a hidden window.
+  async checkIfDue() {
+    if (this.hidden && performance.now() < this.nextProbe) return;
+    await this.ensure();
+  }
   async ensure() {
     if (this.busy) return;
     this.busy = true;
     try {
-      const state = await this.evaluate(
-        `JSON.stringify({origin:location.origin,top:globalThis.top===globalThis,version:globalThis.__AGProjectAppearance?.version})`,
-      );
-      const data = JSON.parse(state || "{}");
-      if (!data.top || !/^https?:\/\/127\.0\.0\.1:\d+$/.test(data.origin))
-        return;
+      const data = await this.evaluate(rendererProbe);
+      if (!data || !/^https?:\/\/127\.0\.0\.1:\d+$/.test(data.origin)) return;
+      if (this.connection && !this.bindingsInstalled) {
+        for (const name of bindings.keys())
+          await this.call("Runtime.addBinding", { name });
+        this.bindingsInstalled = true;
+      }
       this.origin = data.origin;
-
-      if (
-        (await this.evaluate("globalThis.__AGPAShortcutRules?.version")) !== 1
-      )
-        await this.evaluate(
-          `globalThis.__AGPACreateShortcutRules=${shortcutRules.createShortcutRules.toString()};globalThis.__AGPAShortcutRules=globalThis.__AGPACreateShortcutRules();`,
-        );
-      await this.evaluate(
-        `globalThis.__AGPA_TOGGLE_SHORTCUT__=${JSON.stringify(desktopIcon.getState().toggleShortcut)};`,
-      );
-      if (
-        (await this.evaluate("globalThis.__AGPAI18n?.version")) !== I18N_VERSION
-      ) {
+      this.hidden = data.hidden === true;
+      this.nextProbe = performance.now() + HIDDEN_PROBE_MS;
+      const installed = data.versions;
+      if (data.regionFilter !== regionFilterVersion)
+        await this.evaluate(installRegionFilter);
+      if (installed.i18n !== versions.i18n) {
         await this.evaluate(
           `globalThis.__AGPA_TRANSLATIONS__=${JSON.stringify(TRANSLATIONS)};\n${I18N}`,
         );
@@ -446,15 +428,9 @@ class Client {
         );
         this.catalogUpdated = true;
       }
-      if (
-        (await this.evaluate("globalThis.__AGPluginUpdates?.version")) !==
-        versions.updates
-      )
+      if (installed.updates !== versions.updates)
         await this.evaluate(UPDATE_SETTINGS);
       if (pluginControl.busy) return;
-      library.setEnabled(
-        pluginControl.enabled && workspacePreferences.current().libraryEnabled,
-      );
       if (!pluginControl.enabled) {
         if (this.featureState !== false) {
           await this.pauseFeatures();
@@ -467,19 +443,24 @@ class Client {
           `document.body.removeAttribute('data-agpa-plugin-disabled')`,
         );
       this.featureState = true;
+      if (data.shortcutRules !== 1)
+        await this.evaluate(
+          `globalThis.__AGPACreateShortcutRules=${shortcutRules.createShortcutRules.toString()};globalThis.__AGPAShortcutRules=globalThis.__AGPACreateShortcutRules();`,
+        );
       if (
-        (await this.evaluate("globalThis.__AGPASidebarLayoutVersion")) !==
-        SIDEBAR_LAYOUT_VERSION
+        installed.shortcuts !== versions.shortcuts ||
+        installed.inline !== versions.inline
       )
+        await this.evaluate(
+          `globalThis.__AGPA_TOGGLE_SHORTCUT__=${JSON.stringify(desktopIcon.getState().toggleShortcut)};`,
+        );
+      if (data.sidebarLayout !== SIDEBAR_LAYOUT_VERSION)
         await this.evaluate(
           `globalThis.__AGPASidebarLayoutVersion=${JSON.stringify(SIDEBAR_LAYOUT_VERSION)};globalThis.__AGPAPrimaryLayout=${primaryLayout.toString()};globalThis.__AGPAStartSidebarMotion=${startSidebarMotion.toString()};globalThis.__AGPACreateHoverIntent=${createHoverIntent.toString()};`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGProjectPresentation?.version")) !==
-        versions.projectPresentation
-      )
+      if (installed.projectPresentation !== versions.projectPresentation)
         await this.evaluate(PROJECT_PRESENTATION);
-      if (data.version !== APPEARANCE_VERSION) {
+      if (installed.appearance !== versions.appearance) {
         await this.evaluate(
           `globalThis.__AGPA_CONFIG__=${JSON.stringify(config)};\n${RENDERER}`,
         );
@@ -489,37 +470,33 @@ class Client {
         this.initialized = true;
         await this.updateConfig();
       }
+      // Keep a live pre-2.40 webview and its draft until the next app launch.
       if (
-        (await this.evaluate("globalThis.__AGGeminiSwitch?.version")) !==
-        SWITCH_VERSION
+        installed.geminiSwitch !== versions.geminiSwitch &&
+        !(installed.geminiSwitch === "1.2.0" && data.guestId)
       ) {
         await this.evaluate(
           `globalThis.__AGPA_SWITCH_ASSETS__=${JSON.stringify(SWITCH_ASSETS)};globalThis.__AGPA_GEMINI_CSS__=${JSON.stringify(SWITCH_CSS)};\n${SWITCH}`,
         );
         log("gemini.applied");
       }
-      if (
-        (await this.evaluate("globalThis.__AGHeaderPlacement?.version")) !==
-        versions.headerPlacement
-      )
+      if (installed.headerPlacement !== versions.headerPlacement)
         await this.evaluate(HEADER_PLACEMENT);
-      await this.evaluate(
-        `(()=>{if(document.getElementById('agpa-gemini-styles'))return;const style=document.createElement('style');style.id='agpa-gemini-styles';style.textContent=${JSON.stringify(SWITCH_CSS)};document.head.append(style);})()`,
-      );
       if (
-        (await this.evaluate("globalThis.__AGGeminiInline?.version")) !==
-        INLINE_VERSION
-      ) {
+        !data.switchStyles &&
+        installed.geminiSwitch === versions.geminiSwitch
+      )
+        await this.evaluate(
+          `(()=>{if(document.getElementById('agpa-gemini-styles'))return;const style=document.createElement('style');style.id='agpa-gemini-styles';style.textContent=${JSON.stringify(SWITCH_CSS)};document.head.append(style);})()`,
+        );
+      if (installed.inline !== versions.inline) {
         await this.evaluate("globalThis.__AGGeminiInline?.destroy()");
         await this.evaluate(
           `globalThis.__AGPA_EXTERNAL_URL__=${externalURL.toString()};globalThis.__AGPA_INLINE_ICON__=${JSON.stringify(SWITCH_ASSETS.antigravity)};\n${INLINE}`,
         );
         log("gemini.inline_applied");
       }
-      if (
-        (await this.evaluate("globalThis.__AGGeminiOrigin?.version")) !==
-        versions.geminiOrigin
-      )
+      if (installed.geminiOrigin !== versions.geminiOrigin)
         await this.evaluate(
           `globalThis.__AGPAClassifyGuestURL=${classifyGuestURL.toString()};\n${GEMINI_ORIGIN}`,
         );
@@ -534,89 +511,57 @@ class Client {
           report: (error) =>
             diagnostic("warn", "gemini.external_link_failed", error),
         });
-      await this.geminiLinks.sync();
-      if (
-        (await this.evaluate("globalThis.__AGAppSettings?.version")) !==
-        APP_SETTINGS_VERSION
-      ) {
+      await this.geminiLinks.sync(data.guestId);
+      if (installed.settings !== versions.settings) {
         await this.evaluate(
           `globalThis.__AGPA_APP_SETTINGS__=${JSON.stringify(desktopIcon.getState())};globalThis.__AGPA_PATCH_STATUS__=${JSON.stringify(this.patchStatus)};globalThis.__AGPA_APP_ICON_ASSETS__=${JSON.stringify(APP_ICON_ASSETS)};\n${APP_SETTINGS}`,
         );
         log("window.icon_applied");
       }
 
-      if (
-        (await this.evaluate("globalThis.__AGShortcuts?.version")) !==
-        versions.shortcuts
-      )
+      if (installed.shortcuts !== versions.shortcuts)
         await this.evaluate(SHORTCUTS);
-      if (!(await this.evaluate("!!globalThis.__AGNativeMcp")))
-        await this.evaluate(NATIVE_MCP);
-      if (
-        (await this.evaluate("globalThis.__AGSettingsNavigation?.version")) !==
-        versions.settingsNavigation
-      )
+      if (!data.nativeMcp) await this.evaluate(NATIVE_MCP);
+      if (installed.settingsNavigation !== versions.settingsNavigation)
         await this.evaluate(
           `globalThis.__AGPA_SETTINGS_PROJECT_STYLES__=${JSON.stringify(config)};\n${SETTINGS_NAVIGATION}`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGComputerUse?.version")) !==
-        versions.computerUse
-      )
+      if (installed.computerUse !== versions.computerUse)
         await this.evaluate(
           `globalThis.__AGPAComputerUseChecks=${connectionChecks.toString()};globalThis.__AGPAComputerUseAccessChanged=${accessChanged.toString()};globalThis.__AGPAComputerUseControlState=${controlState.toString()};\n${COMPUTER_USE_SETTINGS}`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGModelUI?.version")) !==
-        versions.models
-      )
+      if (installed.models !== versions.models)
         await this.evaluate(
           `globalThis.__AGPAProviderFor=${modelRules.providerFor.toString()};globalThis.__AGPAPermissionFor=${modelRules.permissionFor.toString()};globalThis.__AGPAMigrateOrchestrator=${modelRules.migrateOrchestrator.toString()};globalThis.__AGPA_LAB_ICONS__=${JSON.stringify(LAB_ICONS)};globalThis.__AGPA_MODEL_PREFERENCES__=${JSON.stringify(modelPreferences.current())};\n${MODEL_UI}`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGModelControls?.version")) !==
-        versions.modelControls
-      )
+      if (installed.modelControls !== versions.modelControls)
         await this.evaluate(
           `globalThis.__AGPA_TEAMWORK_ICON__=${JSON.stringify(LAB_ICONS.teamwork)};globalThis.__AGPA_SWARM_FACTORY__=${createSwarmBridge.toString()};globalThis.__AGPA_MODEL_CONTROLS__={selectionFor:${modelControlRules.selectionFor.toString()},optionsFor:${modelControlRules.optionsFor.toString()},layoutFor:${modelControlRules.layoutFor.toString()}};\n${MODEL_CONTROLS}`,
         );
-      await this.evaluate("globalThis.__AGContextBudget?.destroy()");
-      if (
-        (await this.evaluate("globalThis.__AGTeamworkBadge?.version")) !==
-        versions.teamworkBadge
-      )
+      if (data.legacyContext)
+        await this.evaluate("globalThis.__AGContextBudget?.destroy()");
+      if (installed.teamworkBadge !== versions.teamworkBadge)
         await this.evaluate(
           `(()=>{const module={exports:{}};${TEAMWORK_BADGE_CJS};globalThis.__AGPA_TEAMWORK_BADGE__=module.exports;})();\n${TEAMWORK_BADGE}`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGCompanion?.version")) !==
-        versions.companion
-      )
+      if (installed.companion !== versions.companion)
         await this.evaluate(
           `globalThis.__AGPABrowserPicker=${createBrowserPicker.toString()};globalThis.__AGPA_BROWSER_ICONS__=${JSON.stringify(BROWSER_ICONS)};\n${COMPANION_UI}`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGWorkspace?.version")) !==
-        versions.workspace
-      )
+      if (installed.workspace !== versions.workspace)
         await this.evaluate(
           `globalThis.__AGPA_BRAND_ICON__=${JSON.stringify(BRAND_ICON)};globalThis.__AGPA_WORKSPACE__=${JSON.stringify(workspacePreferences.current())};\n${WORKSPACE_UI}`,
         );
-      if (
-        (await this.evaluate("globalThis.__AGLibrary?.version")) !==
-        versions.library
-      )
+      if (installed.library !== versions.library)
         await this.evaluate(
           `globalThis.__AGPA_LIBRARY_ENABLED__=${JSON.stringify(workspacePreferences.current().libraryEnabled)};globalThis.__AGPA_FILTER_LIBRARY__=${libraryRules.filterItems.toString()};globalThis.__AGPA_LIBRARY_PICKER__=${createBrowserPicker.toString()};\n${LIBRARY_UI}`,
         );
-      await this.evaluate(
-        `(()=>{let style=document.getElementById('agpa-window-chrome-styles');if(style?.getAttribute('data-version')===${JSON.stringify(VERSION)})return;if(!style){style=document.createElement('style');style.id='agpa-window-chrome-styles';document.head.append(style);}style.textContent=${JSON.stringify(WINDOW_CHROME)};style.setAttribute('data-version',${JSON.stringify(VERSION)});})()`,
-      );
-      const signature = await this.evaluate(
-        `JSON.stringify(['[data-testid=settings-button]','[data-testid=sidebar-toggle]','[data-testid=titlebar-more-actions]','[data-testid=pane-titlebar-toolbar]','[data-testid=settings-nav-item-App]','#agpa-styles','#agpa-app-settings-styles'].map(selector=>!!document.querySelector(selector)))`,
-      );
-      if (signature !== this.healthSignature) {
-        this.healthSignature = signature;
+      if (data.chromeVersion !== VERSION)
+        await this.evaluate(
+          `(()=>{let style=document.getElementById('agpa-window-chrome-styles');if(style?.getAttribute('data-version')===${JSON.stringify(VERSION)})return;if(!style){style=document.createElement('style');style.id='agpa-window-chrome-styles';document.head.append(style);}style.textContent=${JSON.stringify(WINDOW_CHROME)};style.setAttribute('data-version',${JSON.stringify(VERSION)});})()`,
+        );
+      if (data.signature !== this.healthSignature) {
+        this.healthSignature = data.signature;
         await this.checkCompatibility();
       }
     } finally {
@@ -664,7 +609,7 @@ class Client {
   async repairIntegration() {
     const data = await this.checkCompatibility();
     const sessionUnsafe = await this.evaluate(
-      '!!document.querySelector("[data-agpa-gemini] webview")&&!globalThis.__AGGeminiSwitch',
+      '!!document.querySelector("[data-agpa-gemini] :is(webview,[data-agpa-gemini-view])")&&!globalThis.__AGGeminiSwitch',
     );
     const decision = compatibility.recoveryDecision(data, sessionUnsafe);
     if (!decision.allowed) {
@@ -687,15 +632,27 @@ class Client {
     );
     return desktopIcon.getState();
   }
-  async onAppSettings(params) {
-    if (!pluginControl.enabled || pluginControl.busy) return;
+  dispatchBinding(params) {
+    const binding = bindings.get(params.name);
     const context = this.contexts.get(params.executionContextId);
     if (
-      !context?.auxData?.isDefault ||
+      !binding ||
+      !this.origin ||
+      !this.frameId ||
+      context?.auxData?.isDefault !== true ||
       context.auxData.frameId !== this.frameId ||
       context.origin !== this.origin
     )
       return;
+    if (
+      params.name !== "__agpaPluginUpdate" &&
+      (!pluginControl.enabled || pluginControl.busy)
+    )
+      return;
+    const [method, tag] = binding;
+    return this[method](params).catch((error) => log(tag + ".rejected", error));
+  }
+  async onAppSettings(params) {
     let payload;
     try {
       if (params.payload.length > 1024) throw Error("Request too large.");
@@ -709,11 +666,20 @@ class Client {
         repairIntegration: [true],
         setAutostart: [true, false],
         viewChanged: ["antigravity", "gemini"],
+        visibilityChanged: [true, false],
       };
       if (payload.action === "setToggleShortcut")
         payload.value = shortcutRules.normalize(payload.value);
       else if (!actions[payload.action]?.includes(payload.value))
         throw Error("Invalid application preference.");
+      if (payload.action === "visibilityChanged") {
+        if (this.hidden !== payload.value) {
+          this.hidden = payload.value;
+          this.nextProbe = performance.now() + HIDDEN_PROBE_MS;
+          if (!this.hidden) this.wake();
+        }
+        return;
+      }
       const revision = payload.action === "viewChanged" ? ++viewRevision : null;
       const job = writeChain.then(async () => {
         if (revision !== null && revision !== viewRevision)
@@ -761,14 +727,6 @@ class Client {
     }
   }
   async onModels(params) {
-    if (!pluginControl.enabled || pluginControl.busy) return;
-    const context = this.contexts.get(params.executionContextId);
-    if (
-      !context?.auxData?.isDefault ||
-      context.auxData.frameId !== this.frameId ||
-      context.origin !== this.origin
-    )
-      return;
     let payload;
     try {
       if (params.payload.length > 200000)
@@ -803,14 +761,6 @@ class Client {
     }
   }
   async onLibrary(params) {
-    if (!pluginControl.enabled || pluginControl.busy) return;
-    const context = this.contexts.get(params.executionContextId);
-    if (
-      !context?.auxData?.isDefault ||
-      context.auxData.frameId !== this.frameId ||
-      context.origin !== this.origin
-    )
-      return;
     let payload;
     try {
       if (params.payload.length > 32768) throw Error("unavailable");
@@ -883,15 +833,7 @@ class Client {
     }
   }
   async onCompanion(params) {
-    if (!pluginControl.enabled || pluginControl.busy) return;
-    const context = this.contexts.get(params.executionContextId);
-    if (
-      !context?.auxData?.isDefault ||
-      context.auxData.frameId !== this.frameId ||
-      context.origin !== this.origin ||
-      !companion
-    )
-      return;
+    if (!companion) return;
     let payload;
     try {
       if (params.payload.length > 2048) throw Error("Request too large.");
@@ -929,14 +871,7 @@ class Client {
     }
   }
   async onPluginUpdate(params) {
-    const context = this.contexts.get(params.executionContextId);
-    if (
-      !context?.auxData?.isDefault ||
-      context.auxData.frameId !== this.frameId ||
-      context.origin !== this.origin ||
-      !pluginUpdate
-    )
-      return;
+    if (!pluginUpdate) return;
     let payload;
     try {
       if (params.payload.length > 1024) throw Error("Invalid update request.");
@@ -978,14 +913,6 @@ class Client {
     }
   }
   async onComputerUse(params) {
-    if (!pluginControl.enabled || pluginControl.busy) return;
-    const context = this.contexts.get(params.executionContextId);
-    if (
-      !context?.auxData?.isDefault ||
-      context.auxData.frameId !== this.frameId ||
-      context.origin !== this.origin
-    )
-      return;
     let payload;
     try {
       if (params.payload.length > 90000) throw Error("Request too large.");
@@ -1041,14 +968,6 @@ class Client {
     }
   }
   async onBinding(params) {
-    if (!pluginControl.enabled || pluginControl.busy) return;
-    const context = this.contexts.get(params.executionContextId);
-    if (
-      !context?.auxData?.isDefault ||
-      context.auxData.frameId !== this.frameId ||
-      context.origin !== this.origin
-    )
-      return;
     let payload;
     try {
       if (params.payload.length > 4096) throw Error("Request too large.");
@@ -1101,8 +1020,7 @@ async function discover() {
     .map((t) => ({ ...t, key: `${port}:${t.id}` }));
 }
 async function poll() {
-  if (stopping || polling) return;
-  polling = true;
+  if (stopping) return;
   try {
     const stat = await fsp
       .stat(CONFIG_PATH)
@@ -1129,7 +1047,7 @@ async function poll() {
     for (const target of targets) {
       let c = clients.get(target.key);
       if (!c) {
-        c = new Client(target, target.key);
+        c = new Client(target, target.key, windowPolling.wake);
         clients.set(target.key, c);
         try {
           await c.open();
@@ -1138,7 +1056,7 @@ async function poll() {
           clients.delete(target.key);
           throw e;
         }
-      } else await c.ensure();
+      } else await c.checkIfDue();
     }
     const keys = new Set(targets.map((t) => t.key));
     for (const [key, c] of clients)
@@ -1151,6 +1069,10 @@ async function poll() {
       lastState = state;
       log(state === "active" ? "service.active" : "service.waiting");
     }
+    // A live endpoint without any windows can be between launches.
+    if (targets.length && targets.every((t) => clients.get(t.key)?.hidden))
+      return "background";
+    return "active";
   } catch (error) {
     if (
       pluginControl.enabled &&
@@ -1173,14 +1095,22 @@ async function poll() {
         error,
       );
     }
-  } finally {
-    polling = false;
+    // A stale port file after a clean exit is normal on Linux. Avoid
+    // slowing down retries for unrelated errors or a live connection.
+    if (
+      !clients.size &&
+      ((error.code === "ENOENT" && error.path === PORT_PATH) ||
+        error.cause?.code === "ECONNREFUSED" ||
+        error.code === "ECONNREFUSED")
+    )
+      return "closed";
+    return "active";
   }
 }
 async function shutdown() {
   if (stopping) return;
   stopping = true;
-  clearInterval(interval);
+  windowPolling.stop();
   pluginUpdate?.close();
   clearTimeout(companionBroadcast);
   await companion?.close();
@@ -1188,8 +1118,11 @@ async function shutdown() {
   await Promise.allSettled([...clients.values()].map((c) => c.destroy()));
   process.exit(0);
 }
-let interval;
-(async () => {
+const windowPolling = createWindowPolling({
+  profileDir: platformPaths.profileDir,
+  poll,
+});
+async function main() {
   if (typeof WebSocket !== "function")
     throw Error("Node.js 22 or newer is required.");
   config = await readConfig();
@@ -1253,7 +1186,7 @@ let interval;
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);
   log("service.started");
-  await poll();
+  await windowPolling.start();
   await pluginUpdate.ready();
   if (pluginControl.enabled) {
     pluginUpdate.start();
@@ -1265,12 +1198,14 @@ let interval;
       })
       .catch((error) => log("computer_use.driver_alignment_failed", error));
   }
-  interval = setInterval(poll, 1500);
   if (legacyBootstrap)
     require("./migration.cjs")
       .defer()
       .catch((e) => log("migration.pending", e));
-})().catch((error) => {
-  diagnostic("error", "service.start_failed", error);
-  process.exitCode = 1;
-});
+}
+module.exports = { Client };
+if (require.main === module)
+  main().catch((error) => {
+    diagnostic("error", "service.start_failed", error);
+    process.exitCode = 1;
+  });

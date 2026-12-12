@@ -1,7 +1,7 @@
 /* Branding, title and optional hover sidebar. Native documents stay mounted. */
 (() => {
   "use strict";
-  const VERSION = "1.2.0";
+  const VERSION = "1.2.1";
   globalThis.__AGWorkspace?.destroy();
   const i18n = globalThis.__AGPAI18n,
     icon = globalThis.__AGPA_BRAND_ICON__,
@@ -18,7 +18,6 @@
     nativeTitle = document.title,
     displayedTitle = null;
   const listeners = [],
-    marks = new Set(),
     pending = new Map();
   const style = document.createElement("style");
   style.id = "agpa-workspace-styles";
@@ -42,7 +41,6 @@
     return n;
   };
   const toggle = () => globalThis.__AGPAPrimaryLayout(document).toggle;
-  const currentPanel = () => globalThis.__AGPAPrimaryLayout(document).panel;
   const gemini = () => !!document.querySelector("[data-agpa-gemini][open]");
   function title() {
     if (gemini()) {
@@ -91,15 +89,16 @@
     intent.hide();
   }
   function show() {
+    const layout = globalThis.__AGPAPrimaryLayout(document);
     if (
       stopped ||
       preferences.sidebarMode !== "hover" ||
       gemini() ||
       document.querySelector("dialog[open],[role=dialog]") ||
-      toggle()?.getAttribute("aria-expanded") !== "false"
+      layout.toggle?.getAttribute("aria-expanded") !== "false"
     )
       return false;
-    panel = currentPanel();
+    panel = layout.panel;
     if (!panel?.hasAttribute("data-agpa-hover-pane")) return false;
     panel.setAttribute("data-agpa-peek", "");
     commitMotion();
@@ -107,7 +106,8 @@
     return true;
   }
   function move(event) {
-    if (preferences.sidebarMode !== "hover" || gemini()) {
+    if (preferences.sidebarMode !== "hover") return;
+    if (gemini()) {
       hide();
       return;
     }
@@ -125,8 +125,8 @@
       intent.enter();
     else intent.leave();
   }
-  function preparePanel() {
-    const next = toggle() ? currentPanel() : null;
+  function preparePanel(layout) {
+    const next = layout.toggle ? layout.panel : null;
     if (next !== panel) {
       hide();
       if (panel) {
@@ -152,6 +152,7 @@
     }
   }
   function paint() {
+    if (!section) return;
     const enabled = section?.querySelector("[data-agpa-library-enabled]");
     if (enabled) enabled.checked = preferences.libraryEnabled !== false;
     const mode =
@@ -193,12 +194,10 @@
     if (stopped) return;
     title();
     if (gemini()) hide();
-    const brand = document.querySelector(
-      "[data-testid=app-icon-new-conversation-button]",
-    );
+    const layout = globalThis.__AGPAPrimaryLayout(document);
+    const { brand } = layout;
     if (brand && !brand.querySelector("[data-agpa-brand-image]")) {
       brand.setAttribute("data-agpa-brand", "");
-      marks.add(brand);
       const image = document.createElement("img");
       image.src = icon;
       image.alt = "";
@@ -206,7 +205,7 @@
       image.dataset.agpaBrandImage = "";
       brand.append(image);
     }
-    preparePanel();
+    preparePanel(layout);
     const bar = document.querySelector("[data-testid=title-menu-bar]");
     if (bar) {
       if (!menuTitle) {
@@ -313,8 +312,9 @@
   function setPreferences(next) {
     preferences = next;
     hide();
-    preparePanel();
-    const t = toggle(),
+    const layout = globalThis.__AGPAPrimaryLayout(document);
+    preparePanel(layout);
+    const t = layout.toggle,
       wanted = next.sidebarMode === "open";
     if (
       t &&
@@ -332,7 +332,15 @@
       apply();
     });
   };
-  const observer = new MutationObserver(schedule);
+  const observer = new MutationObserver((records) => {
+    if (
+      globalThis.__AGPAAffectsRegion?.(
+        records,
+        "[data-testid=app-icon-new-conversation-button],[data-testid=sidebar-toggle],[data-testid=settings-button],[data-agpa-rail],[role=dialog],[data-testid^=settings-nav-item-],[data-testid=title-menu-bar],[data-agpa-gemini]",
+      ) !== false
+    )
+      schedule();
+  });
   observer.observe(document.body, {
     childList: true,
     subtree: true,
@@ -408,7 +416,7 @@
         p.reject(Error());
       }
       pending.clear();
-      for (const n of marks) {
+      for (const n of document.querySelectorAll("[data-agpa-brand]")) {
         n.removeAttribute("data-agpa-brand");
         n.querySelector("[data-agpa-brand-image]")?.remove();
       }

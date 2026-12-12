@@ -15,13 +15,34 @@ versioned controllers. It does not edit the AppImage, application binaries,
 official conversation database or Google credentials. `versions.cjs` is the
 runtime version source; renderer versions and package metadata must agree with it.
 
+Keep steady-state window checks in the read-only probe in `common/renderer-state.cjs`.
+Add each versioned controller to that probe and install it only when needed.
+Use the region filter for observers that watch the document body. Include both
+the native anchor and any plugin controls that need remounting. The Chromium
+regression test in `tests/browser/renderer-performance.spec.cjs` counts renderer
+calls and document queries on a synthetic transcript, then checks live repairs.
+
+Window discovery runs every 1.5 seconds while visible and every 5 seconds
+when all windows are hidden. Each hidden renderer gets a fallback probe every
+15 seconds. Visibility changes resume checks on restore. With no reachable
+endpoint, the service watches for startup in the profile directory and backs
+off to 30 seconds. Without a working watcher it keeps the short interval.
+
 ## Boundaries and lifecycle
 
 Native bindings accept only the default execution context of the native main
-frame at its local HTTPS origin. Preserve this validation before parsing payloads
+frame at its exact loopback origin (HTTP since 2.40, HTTPS on earlier builds).
+Preserve this validation before parsing payloads
 or performing file operations. Opaque preview iframes and the Gemini guest must
 never receive privileged bindings. Loopback CDP is a local capability, **not an
 authentication mechanism**; this project assumes a trusted local desktop account.
+
+Antigravity 2.40 reserves webview tags for MCP apps. The plugin uses its
+native browser API with a dedicated partition and a random tab key. The host
+checks committed navigation and filters events by tab and web contents ID.
+The return button and outbound links signal the host using a wakeup message.
+Actions stay in the isolated world until consumed. Earlier versions retain the
+webview adapter.
 
 The Gemini guest is intentionally retained when switching views. Never recreate
 it to refresh presentation: that loses drafts and page state. `prepare-reload.cjs`

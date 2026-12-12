@@ -1,7 +1,7 @@
 /* Local application appearance and startup preferences in native Settings. */
 (() => {
   "use strict";
-  const VERSION = "1.1.1";
+  const VERSION = "1.1.3";
   const i18n = globalThis.__AGPAI18n;
   const initial = globalThis.__AGPA_APP_SETTINGS__ || {
     version: 2,
@@ -494,8 +494,31 @@
       reportView();
     });
   };
+  // Losing focus alone does not mean the window has been minimized.
+  function visibility() {
+    if (destroyed) return;
+    try {
+      globalThis.__agpaAppSettings(
+        JSON.stringify({
+          requestId: crypto.randomUUID(),
+          action: "visibilityChanged",
+          value: document.hidden,
+        }),
+      );
+    } catch {
+      // The next health check resynchronizes after a daemon restart.
+    }
+  }
   const focus = () => reportView(true);
-  const observer = new MutationObserver(schedule);
+  const observer = new MutationObserver((records) => {
+    if (
+      globalThis.__AGPAAffectsRegion?.(
+        records,
+        "[role=dialog],[data-testid^=settings-nav-item-],[data-agpa-gemini],[data-agpa-open-gemini]",
+      ) !== false
+    )
+      schedule();
+  });
   observer.observe(document.body, {
     subtree: true,
     childList: true,
@@ -503,6 +526,7 @@
     attributeFilter: ["open"],
   });
   window.addEventListener("focus", focus);
+  window.addEventListener("visibilitychange", visibility, true);
   const untranslate = i18n.subscribe(paint);
   globalThis.__AGAppSettings = {
     version: VERSION,
@@ -553,6 +577,7 @@
       untranslate();
       observer.disconnect();
       window.removeEventListener("focus", focus);
+      window.removeEventListener("visibilitychange", visibility, true);
       for (const p of pending.values()) {
         clearTimeout(p.timer);
         p.reject(Error("Application appearance service stopped."));

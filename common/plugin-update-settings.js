@@ -1,7 +1,7 @@
 /* Updates belong to the plugin, independently of Antigravity's updater. */
 (() => {
   "use strict";
-  const VERSION = "1.2.3";
+  const VERSION = "1.2.4";
   if (globalThis.__AGPluginUpdates?.version === VERSION) return;
   globalThis.__AGPluginUpdates?.destroy();
   const i = globalThis.__AGPAI18n,
@@ -336,7 +336,14 @@
   style.textContent +=
     "body[data-agpa-plugin-disabled] [data-agpa-open-gemini]{display:none!important}.agpa-pu-control{display:grid;gap:8px;border-bottom:1px solid var(--border,#353535);padding-bottom:14px}.agpa-pu-control label{cursor:pointer}.agpa-pu-toggle input{accent-color:#398bdb}.agpa-pu-confirm{width:min(460px,calc(100vw - 40px));padding:24px;border-radius:14px;border:1px solid var(--border,#444);background:var(--background,#171717);color:var(--foreground,#eee);font:13px/1.6 system-ui,sans-serif}.agpa-pu-confirm h3{font-size:17px;margin:0}.agpa-pu-confirm::backdrop{background:#0009}.agpa-pu-confirm .agpa-pu-actions{justify-content:flex-end;margin-top:20px}.agpa-pu-danger{background:#b4232c!important;color:white!important}";
   document.head.append(style);
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((records) => {
+    if (
+      globalThis.__AGPAAffectsRegion?.(
+        records,
+        "[role=dialog],[data-testid^=settings-nav-item-],[data-testid=title-menu-bar-item],[data-testid=title-menu-bar-option]",
+      ) === false
+    )
+      return;
     if (queued) return;
     queued = true;
     queueMicrotask(() => {
@@ -346,7 +353,7 @@
   });
   observer.observe(document.body, { childList: true, subtree: true });
   const interval = setInterval(() => {
-    if (section?.getClientRects().length) refresh();
+    if (!document.hidden && section?.getClientRects().length) refresh();
   }, 1500);
   const unsubscribe = i.subscribe(paint);
   globalThis.__AGPluginUpdates = {

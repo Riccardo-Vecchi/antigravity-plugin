@@ -376,6 +376,8 @@ test("the multi-agent control follows the draft and defaults to Swarm in a fresh
   await expect(chip("swarm")).toHaveCount(0);
   await arrow.click();
   await expect(option("Boost")).toHaveAttribute("aria-checked", "true");
+  // The popover's asynchronous toggle handler sets initial focus.
+  await expect(option("Boost")).toBeFocused();
   await option("Boost").press("ArrowDown");
   await expect(option("Teamwork")).toBeFocused();
   await expect(option("Teamwork").locator("img")).toHaveAttribute(

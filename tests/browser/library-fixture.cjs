@@ -49,6 +49,9 @@ async function mountLibrary(
       }
     }, deferThumbnails);
   await page.goto("https://native.test/");
+  await page.evaluate(
+    require("../../common/renderer-state.cjs").installRegionFilter,
+  );
   const items = files.map((file, index) => ({
     id: `file-${index}`,
     name: `sample-${index}.${file.extension}`,

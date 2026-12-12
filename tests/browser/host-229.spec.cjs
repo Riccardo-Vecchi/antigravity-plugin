@@ -28,6 +28,9 @@ async function setup(
     }),
   );
   await page.goto("https://native.test/");
+  await page.evaluate(
+    require("../../common/renderer-state.cjs").installRegionFilter,
+  );
   await page.evaluate(() => {
     globalThis.__AGPAI18n = {
       language: "en",

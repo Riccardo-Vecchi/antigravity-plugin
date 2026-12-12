@@ -20,6 +20,9 @@ async function setup(page, state = {}) {
     }),
   );
   await page.goto("https://native.test/");
+  await page.evaluate(
+    require("../../common/renderer-state.cjs").installRegionFilter,
+  );
   await page.evaluate((patch) => {
     window.fixtureState = {
       platform: "linux",

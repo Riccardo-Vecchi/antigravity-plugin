@@ -13,6 +13,9 @@ async function setup(page) {
     route.fulfill({ contentType: "text/html", body: "<html></html>" }),
   );
   await page.goto("https://native.test/");
+  await page.evaluate(
+    require("../../common/renderer-state.cjs").installRegionFilter,
+  );
   await page.setContent(
     '<title>Native conversation</title><dialog class="agpa-gemini" data-agpa-gemini open><webview></webview></dialog>',
   );
@@ -218,6 +221,88 @@ test("inline Gemini fills the window instead of exposing an inert native titleba
   expect(box.y).toBe(0);
   expect(box.height).toBe(page.viewportSize().height);
   await expect(page.locator("[data-agpa-guest-identity]")).toBeHidden();
+});
+test("Gemini's modal keeps native window actions usable and follows maximize updates", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.addStyleTag({
+    content: fs.readFileSync(
+      path.join(__dirname, "../../common/gemini-switch.css"),
+      "utf8",
+    ),
+  });
+  await page.evaluate(() => {
+    window.__AGGeminiSwitch = { version: "fixture" };
+    window.__AGPA_INLINE_ICON__ =
+      "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>";
+    window.windowActions = [];
+    const controls = document.createElement("div");
+    controls.dataset.testid = "custom-window-controls";
+    controls.style.cssText =
+      "position:fixed;top:0;right:0;height:46px;display:flex";
+    for (const action of ["minimize", "maximize", "close"]) {
+      const button = document.createElement("button");
+      button.dataset.testid = "window-control-" + action;
+      button.setAttribute("aria-label", action);
+      button.textContent = action;
+      button.onclick = () => {
+        window.windowActions.push(action);
+        if (action === "maximize") {
+          const label =
+            button.textContent === "maximize" ? "restore" : "maximize";
+          button.textContent = label;
+          button.setAttribute("aria-label", label);
+        }
+      };
+      controls.append(button);
+    }
+    document.body.prepend(controls);
+    const dialog = document.querySelector("dialog");
+    dialog.close();
+    dialog.showModal();
+  });
+  await page.evaluate(
+    fs.readFileSync(
+      path.join(__dirname, "../../common/gemini-inline.js"),
+      "utf8",
+    ),
+  );
+  const chrome = page.locator("[data-agpa-gemini-window-chrome]");
+  await expect(chrome).toBeVisible();
+  expect((await page.locator("webview").boundingBox()).y).toBe(46);
+  await chrome.getByRole("button", { name: "minimize", exact: true }).click();
+  await chrome.getByRole("button", { name: "maximize", exact: true }).click();
+  await chrome.getByRole("button", { name: "restore", exact: true }).click();
+  await chrome.getByRole("button", { name: "close", exact: true }).click();
+  expect(await page.evaluate(() => window.windowActions)).toEqual([
+    "minimize",
+    "maximize",
+    "maximize",
+    "close",
+  ]);
+  expect(
+    await page.evaluate(() => document.querySelector("webview") === testGuest),
+  ).toBe(true);
+  // React retains ownership of its original nodes outside the modal.
+  await expect(
+    page.locator('body > [data-testid="custom-window-controls"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-testid="window-control-minimize"]'),
+  ).toHaveCount(1);
+  await page.evaluate(() => document.querySelector("dialog").close());
+  await expect(chrome).toBeHidden();
+  await page.locator('[data-testid="window-control-minimize"]').click();
+  await page.evaluate(() => document.querySelector("dialog").showModal());
+  await expect(chrome).toBeVisible();
+  await page.evaluate(() =>
+    document.querySelector('[data-testid="custom-window-controls"]').remove(),
+  );
+  await expect(chrome).toHaveCount(0);
+  expect((await page.locator("webview").boundingBox()).y).toBe(0);
+  await page.evaluate(() => window.__AGGeminiInline.destroy());
+  await expect(page.locator("#agpa-gemini-inline-styles")).toHaveCount(0);
 });
 test("recovery buttons remain clickable with the real inline fallback styles", async ({
   page,

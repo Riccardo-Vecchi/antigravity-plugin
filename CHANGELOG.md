@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.26.0 — 2026-12-12
+
+- Restore the plugin connection on Antigravity 2.40.0. Accept the new local HTTP origin on 127.0.0.1 with an explicit port and retain HTTPS compatibility for earlier builds (#12).
+- Restore Gemini switching on 2.40 with Antigravity’s native browser view. Sign in once in the new session. Switching back keeps the same page and draft. A failed launch now offers a retry or the external browser.
+- Add Alt+Left/Right for Gemini history and F5 or Ctrl/Cmd+R to reload. Skip repeated window sizing calls and stop searching for the return button position while Gemini streams a response.
+- Slow background checks for hidden windows and disconnected sessions. Resume immediately on window restore or a new local debugging endpoint.
+- Check each idle window in a single renderer round trip and repair only missing or outdated components.
+- Centralize checks for all seven plugin bindings. Accept calls only from the main frame's default execution context at the exact local origin.
+- Skip unrelated toolbar, sidebar, settings and Teamwork updates while chat text streams. Release Library layout observers on close and remove Gemini link listeners on teardown.
+- Keep native minimize, maximize/restore, and close controls available in Gemini, without restoring the Antigravity toolbar or recreating the guest session.
+- Update the reviewed Cua Driver to 0.73.7, fixing owned-dialog window IDs used with their parent application's element tokens.
+- Add regression tests for local window discovery, background checks, streamed chat updates and Gemini window controls. Wait for initial menu focus before testing Teamwork keyboard navigation.
+
 ## 1.25.0 — 2026-12-08
 
 - Restore updates from pre-macOS plugin versions on Windows and Linux by keeping macOS-only documentation out of their payloads. Validate upgrades with the 1.23.5 updater.

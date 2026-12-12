@@ -13,6 +13,9 @@ test("DOM changes during plugin disable keep the correct operation state", async
   );
   await page.goto("https://native.test/");
   await page.evaluate(
+    require("../../common/renderer-state.cjs").installRegionFilter,
+  );
+  await page.evaluate(
     (catalogs) => {
       window.__AGPA_TRANSLATIONS__ = catalogs;
     },

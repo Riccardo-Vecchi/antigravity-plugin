@@ -48,7 +48,7 @@ function fixture() {
         result: { value: await vm.runInNewContext(params.expression, scope) },
       };
     }
-    return { result: { value: id } };
+    assert.fail("unexpected guest lookup");
   };
   const connection = async (url, options) => {
     const client = {
@@ -91,6 +91,7 @@ function fixture() {
   });
   return {
     manager,
+    sync: () => manager.sync(id),
     clients,
     opened,
     errors,
@@ -102,7 +103,7 @@ function fixture() {
 }
 test("a private-world ownership proof precedes popup observation and is then removed", async () => {
   const f = fixture();
-  await f.manager.sync();
+  await f.sync();
   assert.equal(f.manager.status().attached, true);
   assert.equal(f.clients[0].closed, true);
   assert.equal(f.proof(), null);
@@ -115,20 +116,20 @@ test("a private-world ownership proof precedes popup observation and is then rem
   f.clients[1].emit({ url: "https://example.com/clicked", userGesture: true });
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(f.opened, ["https://example.com/clicked"]);
-  await f.manager.sync();
+  await f.sync();
   assert.equal(f.clients.length, 2);
   f.manager.destroy();
   assert.equal(f.clients[1].closed, true);
 });
 test("guest closure and disabling release the watcher without opening queued links", async () => {
   const f = fixture();
-  await f.manager.sync();
+  await f.sync();
   f.setId(null);
-  await f.manager.sync();
+  await f.sync();
   assert.equal(f.manager.status().attached, false);
   assert.equal(f.clients[1].closed, true);
   f.setId(8);
-  await f.manager.sync();
+  await f.sync();
   f.manager.destroy();
   f.clients.at(-1).emit({ url: "https://example.com/late", userGesture: true });
   await new Promise((r) => setImmediate(r));

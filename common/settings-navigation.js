@@ -1,7 +1,7 @@
 /* Small, reversible additions to the native Settings navigation. */
 (() => {
  'use strict';
- const VERSION = '1.3.3';
+ const VERSION = '1.3.4';
  if (globalThis.__AGSettingsNavigation?.version === VERSION) return;
  globalThis.__AGSettingsNavigation?.destroy();
  const i18n = globalThis.__AGPAI18n;
@@ -201,6 +201,10 @@
  document.addEventListener('click', onClick, true);
  window.addEventListener('agpa:project-presentation',schedule);
  const observer = new MutationObserver(records => {
+  // Settings also reads the remote/local badge from the native sidebar.
+  const watched = '[role=dialog],[data-testid^=settings-nav-item-],[data-agpa-plugin-page]' +
+    (dialog?.isConnected ? ',[data-testid=project-header],[data-sidebar-section-drop-id]' : '');
+  if (globalThis.__AGPAAffectsRegion?.(records, watched) === false) return;
   if (records.some(r => r.attributeName !== 'style' || (browserSection && r.target.contains(browserSection)))) schedule();
  }); observer.observe(document.body, {subtree: true, childList: true, attributes:true, attributeFilter:['data-project-icon','data-project-label','style']});
  globalThis.__AGSettingsNavigation = {version: VERSION, getPage(key='computer') {if(key==='browser' && browserSection?.isConnected)return browserSection;return pages.get(key)?.isConnected ? pages.get(key).firstElementChild : null;}, isOpen: (key='computer') => active === key || (key==='browser' && browserIsVisible()),

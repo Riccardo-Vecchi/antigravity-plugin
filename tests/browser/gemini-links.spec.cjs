@@ -78,3 +78,109 @@ test("Antigravity moves beside Share when Gemini opens a conversation", async ({
   expect(a.y).toBeLessThan(b.y + b.height);
   expect(b.y).toBeLessThan(a.y + a.height);
 });
+
+test("the native browser wakeup carries no URL and each isolated action is consumed once", async ({
+  page,
+}) => {
+  const warnings = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "warning") warnings.push(msg.text());
+  });
+  await page.route("https://gemini.google.com/**", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: '<a href="https://example.org/article" target="_blank">Article</a>',
+    }),
+  );
+  await page.goto("https://gemini.google.com/app");
+  await page.evaluate(
+    `(${install})({nativeView:true,icon:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',signal:'native-wake',returnLabel:'Return'},${createShortcutRules.toString()},${externalURL.toString()})`,
+  );
+  await page.getByText("Article").click();
+  await page.locator("#agpa-inline-return").click();
+  expect(warnings).toEqual(["native-wake", "native-wake"]);
+  expect(
+    await page.evaluate(() =>
+      Array.from(
+        { length: 3 },
+        () => window.__agpaInlineReturn.takeAction() ?? null,
+      ),
+    ),
+  ).toEqual([{ url: "https://example.org/article" }, { back: true }, null]);
+});
+
+test("streaming in Gemini does not rescan the document to place the return button", async ({
+  page,
+}) => {
+  await page.route("https://gemini.google.com/**", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: '<div class="top-bar-actions"><temp-chat-button>Temporary</temp-chat-button></div><main></main>',
+    }),
+  );
+  await page.goto("https://gemini.google.com/app");
+  await page.evaluate(
+    `(${install})({nativeView:true,icon:'data:,',signal:'native-wake',returnLabel:'Return'},${createShortcutRules.toString()},${externalURL.toString()})`,
+  );
+  const scans = await page.evaluate(async () => {
+    const chat = document.querySelector("main");
+    const query = document.querySelector;
+    let count = 0;
+    document.querySelector = function (...args) {
+      count++;
+      return query.apply(this, args);
+    };
+    try {
+      for (let i = 0; i < 100; i++) {
+        chat.append(document.createElement("span"));
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+      return count;
+    } finally {
+      delete document.querySelector;
+    }
+  });
+  expect(scans).toBe(0);
+  await page
+    .locator(".top-bar-actions")
+    .evaluate((el) => el.replaceWith(el.cloneNode(false)));
+  await expect(
+    page.locator("#agpa-inline-return[data-floating]"),
+  ).toBeVisible();
+});
+
+test("native Gemini keyboard navigation stays in the guest and respects modified keys", async ({
+  page,
+}) => {
+  let loads = 0;
+  await page.route("https://gemini.google.com/**", (route) => {
+    loads++;
+    return route.fulfill({
+      contentType: "text/html",
+      body: "<temp-chat-button>Temporary</temp-chat-button>",
+    });
+  });
+  await page.goto("https://gemini.google.com/app");
+  await page.evaluate(
+    `(${install})({nativeView:true,icon:'data:,',signal:'native-wake',returnLabel:'Return',toggleShortcut:null},${createShortcutRules.toString()},${externalURL.toString()})`,
+  );
+  await page.evaluate(() => history.pushState(null, "", "#two"));
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(page).toHaveURL("https://gemini.google.com/app");
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect(page).toHaveURL(/#two$/);
+  expect(
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "F5", cancelable: true }),
+      ),
+    ),
+  ).toBe(true);
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.keyboard.press("Control+r"),
+  ]);
+  await expect(page).toHaveURL(/#two$/);
+  expect(loads).toBe(2);
+});

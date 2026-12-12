@@ -47,18 +47,11 @@ function createGeminiLinks({
     });
     return !result.exceptionDetails && result.result?.value === true;
   }
-  async function sync() {
+  async function sync(guestId) {
     if (stopped || syncing) return;
     syncing = true;
-    let guestId,
-      proofSet = false;
+    let proofSet = false;
     try {
-      const result = await nativeCall("Runtime.evaluate", {
-        expression:
-          "(()=>{try{return document.querySelector('[data-agpa-gemini] webview')?.getWebContentsId()||null}catch{return null}})()",
-        returnByValue: true,
-      });
-      guestId = result.result?.value;
       if (!Number.isSafeInteger(guestId) || guestId <= 0) {
         close();
         return;

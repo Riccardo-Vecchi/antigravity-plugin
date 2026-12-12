@@ -1,7 +1,7 @@
 /* Top titlebar badge displaying active and completed subagents in Teamwork mode. */
 (() => {
   'use strict';
-  const VERSION = '1.0.2';
+  const VERSION = '1.0.3';
   if (globalThis.__AGTeamworkBadge?.version === VERSION) return;
   globalThis.__AGTeamworkBadge?.destroy();
 
@@ -360,6 +360,12 @@
   `;
   document.head.append(style);
 
+  // Mirror the candidates in scanSubagents, including the surrounding
+  // loading indicators and composer controls that change the summary.
+  const watched = 'button,[role=button],[data-testid*=subagent],[data-testid*=step],'+
+    '[data-testid=pane-titlebar-toolbar],[data-testid=model-selector-trigger],'+
+    '[data-uri="slashCommand:teamwork"],[data-uri="slashCommand:/teamwork"],'+
+    '[data-testid=status-loading-spinner],[class*=animate-spin],[data-status=running]';
   const observer = new MutationObserver(records => {
     let relevant = false;
     for (const r of records) {
@@ -369,7 +375,7 @@
       relevant = true;
       break;
     }
-    if (relevant) schedule();
+    if (relevant && globalThis.__AGPAAffectsRegion?.(records,watched)!==false) schedule();
   });
   observer.observe(document.body, { childList: true, subtree: true });
 

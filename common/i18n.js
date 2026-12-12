@@ -53,7 +53,9 @@
  }
  const schedule=()=>{if(stopped||queued)return;queued=true;queueMicrotask(()=>{queued=false;refresh();});};
  const localeObserver=new MutationObserver(schedule);localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
- const controlsObserver=new MutationObserver(schedule);controlsObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title']});
+ const controlsObserver=new MutationObserver(records=>{
+  if(globalThis.__AGPAAffectsRegion?.(records,'[data-agpa-open-gemini],[data-agpa-gemini],[data-agpa-return-antigravity],.agpa-gemini-tool,.agpa-gemini-state')!==false)schedule();
+ });controlsObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title']});
  window.addEventListener('languagechange',schedule);
  globalThis.__AGPAI18n={version:VERSION,t,set,attrs,adoptGemini,normalize,
   setCatalogs(next){catalogs=next;language=detect();for(const entry of bindings)write(entry);for(const fn of listeners)fn(language);},

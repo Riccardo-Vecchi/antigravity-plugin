@@ -157,6 +157,11 @@ test("native discovery accepts origin-only pages and rejects guests and foreign 
   for (const patch of [
     { type: "webview" },
     { type: "iframe" },
+    { url: "http://127.0.0.1" },
+    { url: "http://localhost:46275/" },
+    { url: "http://127.0.0.1.attacker.test:46275/" },
+    { url: "http://user@127.0.0.1:46275/" },
+    { url: "ws://127.0.0.1:46275/" },
     { url: "https://gemini.google.com/" },
     { url: "https://127.0.0.1.attacker.test:46275/" },
     { url: "https://user@127.0.0.1:46275/" },
