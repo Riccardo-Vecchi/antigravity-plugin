@@ -8,7 +8,7 @@ test("DOM changes during plugin disable keep the correct operation state", async
   await page.route("https://native.test/", (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: '<button data-testid="settings-nav-item-App">Application</button><div role="dialog"><div class="p-6"><h2>Application</h2></div></div>',
+      body: '<button data-testid="settings-nav-item-General">General</button><div role="dialog"><div class="p-6"><h2>General</h2></div></div>',
     }),
   );
   await page.goto("https://native.test/");

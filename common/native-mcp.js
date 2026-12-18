@@ -3,7 +3,7 @@
  'use strict';
  const SERVER = 'antigravity-plugin-computer-use';
  function provider() {
-  const anchors = [document.querySelector('[data-testid=settings-nav-item-App]'),
+  const anchors = [document.querySelector('[data-testid=settings-nav-item-General]'),
    document.querySelector('[data-testid=settings-button]'),
    ...document.querySelectorAll('h1,h2')].filter(Boolean).slice(0, 8);
   for (const element of anchors) {

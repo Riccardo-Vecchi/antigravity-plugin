@@ -1,7 +1,8 @@
 /* Updates belong to the plugin, independently of Antigravity's updater. */
 (() => {
   "use strict";
-  const VERSION = "1.2.4";
+  const VERSION = "1.2.7";
+  const GENERAL_NAV = "[data-testid=settings-nav-item-General]";
   if (globalThis.__AGPluginUpdates?.version === VERSION) return;
   globalThis.__AGPluginUpdates?.destroy();
   const i = globalThis.__AGPAI18n,
@@ -154,10 +155,10 @@
     } catch {}
   }
   async function openAndCheck() {
-    if (!document.querySelector("[data-testid=settings-nav-item-App]"))
+    if (!document.querySelector(GENERAL_NAV))
       document.querySelector("[data-testid=settings-button]")?.click();
     for (let n = 0; n < 30; n++) {
-      const nav = document.querySelector("[data-testid=settings-nav-item-App]");
+      const nav = document.querySelector(GENERAL_NAV);
       if (nav) {
         nav.click();
         break;
@@ -225,7 +226,7 @@
   function mount() {
     if (stopped) return;
     updateMenu();
-    const nav = document.querySelector("[data-testid=settings-nav-item-App]"),
+    const nav = document.querySelector(GENERAL_NAV),
       heading = [...document.querySelectorAll("[role=dialog] h2")].find(
         (h) => h.textContent.trim() === nav?.textContent.trim(),
       ),

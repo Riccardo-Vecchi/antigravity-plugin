@@ -1,6 +1,6 @@
 /* Decorate native model/permission controls; never change their selection or policy. */
 (()=>{
- 'use strict';const VERSION='1.6.5';
+ 'use strict';const VERSION='1.6.6';
  if(globalThis.__AGModelUI?.version===VERSION)return;
  globalThis.__AGModelUI?.destroy();
  const i=globalThis.__AGPAI18n,providerFor=globalThis.__AGPAProviderFor,permissionFor=globalThis.__AGPAPermissionFor,migrateOrchestrator=globalThis.__AGPAMigrateOrchestrator,assets=globalThis.__AGPA_LAB_ICONS__;
@@ -27,15 +27,17 @@
    return image;
   }));
  }
- // The element identifies a Gemini 4 variant. Its use case comes from the DeepMind model cards.
+ // The element identifies a Gemini variant. Its use case comes from the DeepMind model cards.
  const geminiVariants = new Map([
   ['hydrogen', ['H', 'Fast everyday tasks']],
+  ['helium', ['He', 'Fast everyday tasks']],
   ['argon', ['Ar', 'Complex engineering workflows']],
   ['neon', ['Ne', 'Deep reasoning with fast turnaround']],
   ['carbon', ['C', 'Long, demanding projects']],
  ]);
+ const geminiVariantPattern = new RegExp(`^Gemini (?:4 )?(${[...geminiVariants.keys()].join('|')})(?:$|[\\s(])`, 'i');
  function decorateMaster(element,summary) {
-  const symbol=/^Gemini 4 (Hydrogen|Argon|Neon|Carbon)(?:$|[\s(])/i.exec(summary || '');
+  const symbol=geminiVariantPattern.exec(summary || '');
   const variant=symbol&&geminiVariants.get(symbol[1].toLowerCase());
   const provider=providerFor(summary || '');
   const source=!variant&&(nativeProviderIcons.get(provider)?.getAttribute('src')||assets[provider]);
@@ -53,7 +55,7 @@
   for(const placeholder of element.querySelectorAll(':scope > [data-icon]:empty,:scope > span > [data-icon]:empty'))setAttr(placeholder,'data-agpa-orchestrator-placeholder','');
  }
  function decorateVariant(element,name) {
-  const match = /^Gemini 4 (Hydrogen|Argon|Neon|Carbon)(?:$|\s*\()/i.exec(name);
+  const match = geminiVariantPattern.exec(name);
   const variant = match && geminiVariants.get(match[1].toLowerCase());
   const previous = element.querySelector('[data-agpa-element]:not([data-agpa-orchestrator-master])');
   if (!variant) { previous?.remove(); return; }
@@ -502,7 +504,7 @@
  .agpa-model-dialog :is(button,input,select):focus-visible{outline:2px solid var(--ring,#78aafa);outline-offset:2px}
  .agpa-model-element{--element-color:#78bfff;display:inline-grid;place-items:center;flex:none;box-sizing:border-box;width:21px;height:19px;border-radius:5px;color:color-mix(in srgb,var(--element-color) 67%,currentColor);background:color-mix(in srgb,var(--element-color) 13%,transparent);border:1px solid color-mix(in srgb,var(--element-color) 40%,transparent);font:600 11px/1 system-ui}
  .agpa-model-element::before{content:attr(data-agpa-element)}
- [data-agpa-element=Ar]{--element-color:#b796ee}[data-agpa-element=Ne]{--element-color:#50c5b4}[data-agpa-element=C]{--element-color:#e4ae64}
+ [data-agpa-element=He]{--element-color:#f08cae}[data-agpa-element=Ar]{--element-color:#b796ee}[data-agpa-element=Ne]{--element-color:#50c5b4}[data-agpa-element=C]{--element-color:#e4ae64}
  .agpa-model-caption{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
  [data-agpa-model-notice]{position:fixed;z-index:10000;bottom:76px;left:50%;transform:translateX(-50%);padding:8px 14px;background:var(--card,#27272a);color:var(--foreground,#eee);border:1px solid var(--border,#555);border-radius:10px;font:13px system-ui}
  [data-agpa-model-shortcut]{box-sizing:border-box;width:100%;min-width:0;height:28px;font:inherit;font-size:12px;color:inherit;background:var(--background,#171717);border:1px solid var(--border,#444);border-radius:7px;padding:2px 6px;cursor:pointer}

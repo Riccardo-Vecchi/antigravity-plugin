@@ -1,7 +1,7 @@
 /* Local application appearance and startup preferences in native Settings. */
 (() => {
   "use strict";
-  const VERSION = "1.1.3";
+  const VERSION = "1.1.5";
   const i18n = globalThis.__AGPAI18n;
   const initial = globalThis.__AGPA_APP_SETTINGS__ || {
     version: 2,
@@ -252,7 +252,7 @@
   function apply() {
     if (destroyed) return;
     const appearance = nativeSection("Appearance"),
-      application = nativeSection("App"),
+      application = nativeSection("General"),
       shortcuts = nativeSection("Shortcuts");
     if (appearance && !section) {
       section = node(

@@ -6,7 +6,7 @@
 
 # 🧩 Antigravity Plugin
 
-[![Version 1.27.0](https://img.shields.io/badge/version-1.27.0-blue)](CHANGELOG.md)
+[![Version 1.28.0](https://img.shields.io/badge/version-1.28.0-blue)](CHANGELOG.md)
 [![Checks](https://github.com/Riccardo-Vecchi/antigravity-plugin/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Riccardo-Vecchi/antigravity-plugin/actions/workflows/checks.yml)
 [![Linux verified](https://img.shields.io/badge/Linux-verified-brightgreen)](docs/CONFIGURATION.md)
 [![Windows supported](https://img.shields.io/badge/Windows-supported-brightgreen)](windows/README.md)
@@ -22,9 +22,9 @@
 
 | Platform | Status |
 | --- | --- |
-| 🐧 Linux x86-64 | Verified with Antigravity App 2.40.0 on Zorin/GNOME Wayland |
-| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | Community-tested with Antigravity App 2.40.0; ongoing Windows desktop testing |
-| 🍎 macOS (Apple Silicon & Intel) | **Experimental**; contributor-verified on Apple Silicon with Antigravity App 2.40.0, including inspector cleanup after a failed connection. |
+| 🐧 Linux x86-64 | Verified with Antigravity App 2.42.0 on Zorin/GNOME Wayland |
+| <img src="assets/logos/windows.svg" width="18" alt="Windows"> Windows 11 x64 | Community-tested with Antigravity App 2.42.0; ongoing Windows desktop testing |
+| 🍎 macOS (Apple Silicon & Intel) | **Experimental**; contributor-verified on Apple Silicon with Antigravity App 2.42.0, including inspector cleanup after a failed connection. |
 
 ## ✨ Features
 

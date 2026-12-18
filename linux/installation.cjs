@@ -108,7 +108,7 @@ async function discover({home = os.homedir(), env = process.env} = {}) {
   const desktopFile = path.join(userApps, 'antigravity-appimage.desktop');
   if (await fs.lstat(desktopFile).then(() => true, e => { if (e.code === 'ENOENT') return false; throw e; })) throw failure('conflicting_launcher');
   const quoted = '"' + image.executable.replace(/%/g, '%%').replace(/[\\"`$]/g, '\\$&') + '"';
-  const text = `[Desktop Entry]\nType=Application\nName=Antigravity\nExec=${quoted}\nIcon=antigravity\nTerminal=false\nStartupWMClass=Antigravity\n`;
+  const text = `[Desktop Entry]\nType=Application\nName=Antigravity\nExec=${quoted}\nIcon=antigravity\nTerminal=false\nStartupWMClass=antigravity-app\n`;
   return {...image, text, entry: parseDesktop(text), desktopFile, generated: true};
 }
 module.exports = {discover, parseDesktop, appImage, debuggingExec, appImageWithoutDebugging, IDENTITY_MARKER};

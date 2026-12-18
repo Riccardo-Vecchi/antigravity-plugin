@@ -228,7 +228,7 @@ test("customized remote projects retain a cloud badge across sidebar, selectors,
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     dialog.innerHTML =
-      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div><button data-testid="settings-nav-item-project-a"><span>Demo</span></button>';
+      '<div><button data-testid="settings-nav-item-General"><span>General</span></button></div><button data-testid="settings-nav-item-project-a"><span>Demo</span></button>';
     document.body.append(dialog);
     globalThis.__AGPA_SETTINGS_PROJECT_STYLES__ = {
       projects: {
@@ -265,7 +265,7 @@ test("project settings reuse the custom folder icon and restore native icons for
     const dialog = document.createElement("div");
     dialog.role = "dialog";
     dialog.innerHTML =
-      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div><div class="p-6"><h2>Demo</h2><section id="folders"></section></div>';
+      '<div><button data-testid="settings-nav-item-General"><span>General</span></button></div><div class="p-6"><h2>Demo</h2><section id="folders"></section></div>';
     document.body.append(dialog);
     for (const name of ["Demo/", "another-folder/"]) {
       const row = document.createElement("div");
@@ -574,7 +574,7 @@ test("Computer use and External browser navigation inherit native text size", as
     const dialog = document.createElement("div");
     dialog.role = "dialog";
     dialog.innerHTML =
-      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div>';
+      '<div><button data-testid="settings-nav-item-General"><span>General</span></button></div>';
     document.body.append(dialog);
   });
   await page.evaluate(
@@ -679,7 +679,7 @@ test("project search resolves exact IDs and the composer supports wrapped icons"
   await expect(project.locator("svg")).toBeVisible();
 });
 
-test("native Browser owns the external browser section and globe across navigation", async ({
+test("native Browser owns the external browser section and keeps its native icon", async ({
   page,
 }) => {
   await setup(page);
@@ -687,7 +687,7 @@ test("native Browser owns the external browser section and globe across navigati
     const dialog = document.createElement("div");
     dialog.role = "dialog";
     dialog.innerHTML =
-      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div><div><button data-testid="settings-nav-item-Browser"><span>Navigateur</span></button></div><div class="flex w-full h-full overflow-auto min-h-0"><div class="p-6"><h2>Navigateur</h2><h3>Built-in Browser</h3><button data-testid="builtin-browser-download-dir-row">Downloads</button></div></div>';
+      '<div><button data-testid="settings-nav-item-General"><span>General</span></button></div><div><button data-testid="settings-nav-item-Browser"><svg data-native-browser><path d="M1 1h2"/></svg><span>Navigateur</span></button></div><div class="flex w-full h-full overflow-auto min-h-0"><div class="p-6"><h2>Navigateur</h2><h3>Built-in Browser</h3><button data-testid="builtin-browser-download-dir-row">Downloads</button></div></div>';
     document.body.append(dialog);
   });
   await page.evaluate(
@@ -695,9 +695,10 @@ test("native Browser owns the external browser section and globe across navigati
   );
   const native = page.getByTestId("settings-nav-item-Browser");
   const section = page.locator("[data-agpa-external-browser]");
+  await expect(native.locator("[data-native-browser]")).toBeVisible();
   await expect(
     native.locator(":scope > svg[data-agpa-settings-icon]"),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
   await expect(
     section.getByRole("heading", { name: "External browser" }),
   ).toBeVisible();
@@ -720,25 +721,21 @@ test("native Browser owns the external browser section and globe across navigati
   ).toBeVisible();
 });
 
-test("Environment has a terminal icon and restores the original native icon on teardown", async ({
-  page,
-}) => {
+test("Environment keeps its native icon untouched", async ({ page }) => {
   await setup(page);
   await page.evaluate(() => {
     const dialog = document.createElement("div");
     dialog.role = "dialog";
     dialog.innerHTML =
-      '<div><button data-testid="settings-nav-item-App"><span>Application</span></button></div><button data-testid="settings-nav-item-Credentials"><svg data-native-env><path d="M1 1h2"/></svg><span>Environment</span></button>';
+      '<div><button data-testid="settings-nav-item-General"><span>General</span></button></div><button data-testid="settings-nav-item-Credentials"><svg data-native-env><path d="M1 1h2"/></svg><span>Environment</span></button>';
     document.body.append(dialog);
   });
   await page.evaluate(
     fs.readFileSync(path.join(root, "common/settings-navigation.js"), "utf8"),
   );
   const environment = page.getByTestId("settings-nav-item-Credentials");
-  await expect(
-    environment.locator("[data-agpa-settings-icon] path"),
-  ).toHaveAttribute("d", "M4 4h16v16H4zM7 9l3 3-3 3M13 15h4");
-  await expect(environment.locator("[data-native-env]")).toBeHidden();
+  await expect(environment.locator("[data-native-env]")).toBeVisible();
+  await expect(environment.locator("[data-agpa-settings-icon]")).toHaveCount(0);
   await page.evaluate(() => window.__AGSettingsNavigation.destroy());
   await expect(environment.locator("[data-native-env]")).toBeVisible();
   await expect(environment.locator("[data-agpa-settings-icon]")).toHaveCount(0);

@@ -15,7 +15,7 @@ async function sync({desktopFile, icon}) {
     throw Error("Invalid Antigravity desktop identity.");
   const content = ["[Desktop Entry]", "Type=Application", "Name=Antigravity",
     "Exec=" + source.Exec, "Icon=" + icon, "NoDisplay=true",
-    "StartupWMClass=antigravity", MARKER, ""].join("\n");
+    "StartupWMClass=antigravity-app", MARKER, ""].join("\n");
   const temporary = file + "." + crypto.randomUUID() + ".tmp";
   try {
     const stat = await fs.lstat(file).catch(e => {if (e.code !== "ENOENT") throw e;});

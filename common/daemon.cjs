@@ -1173,7 +1173,7 @@ async function main() {
       for (const c of clients.values()) {
         const selector =
           "[data-agpa-editor],.agpa-overlay,dialog[open],[data-agpa-library]:not([hidden])" +
-          (manual ? "" : ",[data-testid=settings-nav-item-App]");
+          (manual ? "" : ",[data-testid=settings-nav-item-General]");
         if (
           await c
             .evaluate(`!!document.querySelector(${JSON.stringify(selector)})`)

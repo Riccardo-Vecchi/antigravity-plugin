@@ -25,7 +25,7 @@ function readRendererState() {
     "[data-testid=sidebar-toggle]",
     "[data-testid=titlebar-more-actions]",
     "[data-testid=pane-titlebar-toolbar]",
-    "[data-testid=settings-nav-item-App]",
+    "[data-testid=settings-nav-item-General]",
     "#agpa-styles",
     "#agpa-app-settings-styles",
   ]

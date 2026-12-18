@@ -13,7 +13,7 @@ test("tray windows get a stable hidden app identity without changing the user's 
   const f=await fixture(t),before=await fs.readFile(f.desktopFile,"utf8");
   assert.equal((await identity.sync(f)).changed,true);
   const data=await fs.readFile(f.file,"utf8");
-  assert.match(data,/NoDisplay=true/);assert.match(data,/StartupWMClass=antigravity/);
+  assert.match(data,/NoDisplay=true/);assert.match(data,/StartupWMClass=antigravity-app/);
   assert.match(data,/Exec="\/Apps\/Antigravity.AppImage" --example %U/);
   assert.equal(await fs.readFile(f.desktopFile,"utf8"),before);
   assert.equal((await identity.sync(f)).changed,false);

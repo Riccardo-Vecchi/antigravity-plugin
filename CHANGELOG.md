@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.28.0 — 2026-12-18
+
+- Update Settings integration for Antigravity 2.42.0 by targeting the consolidated `General` page instead of the removed `App` entry across navigation, startup controls, plugin updates, compatibility checks, renderer probes, and MCP state lookup.
+- Restore custom project icons in Settings while hiding the new native folder icon to prevent duplicates. Keep native icons untouched on all non-project Settings entries and remove the obsolete fallback SVG paths and Environment icon override.
+- Move the **Computer use** Settings entry to the end of the **Agent** section right below **Browser**.
+- Simplify Settings navigation by detecting projects directly from the native project registry instead of maintaining a hardcoded list of native keys, sharing the project-icon replacement helper, and reusing a single `GENERAL_NAV` selector in Plugin Updates.
+- Add the **He** element badge with a distinct rose color (`#f08cae`) for **Gemini Helium**, and make the version number optional when matching Gemini element variants (including as an **Orchestrator** master).
+- Update Linux desktop window identity (`StartupWMClass`) to `antigravity-app` to match Antigravity 2.42.0 and restore the application icon on the dock/dash.
+- Update compatibility and Linux window-identity tests for Antigravity 2.42.0 and update platform compatibility notes in `README.md`.
+
 ## 1.27.0 — 2026-12-12
 
 - Search the loaded Gemini page with Ctrl/Cmd+F. See match counts, move forward or back with Enter or Shift+Enter, and press Esc to return to the page.
