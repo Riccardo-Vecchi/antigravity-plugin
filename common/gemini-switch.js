@@ -1,7 +1,7 @@
 /* Same-window Gemini guest. The native Antigravity page stays mounted. */
 (() => {
   "use strict";
-  const VERSION = "1.3.0";
+  const VERSION = "1.3.3";
   const i18n = globalThis.__AGPAI18n;
   const icons = globalThis.__AGPA_SWITCH_ASSETS__;
   const css = globalThis.__AGPA_GEMINI_CSS__;
@@ -107,7 +107,9 @@
   function hide() {
     if (!dialog?.open) return;
     guest?.hideView?.();
+    dialog.removeAttribute("data-agpa-view-preparing");
     dialog.close();
+    guest?.removeAttribute?.("data-agpa-view-shown");
     // Do not remove the guest: its page, draft, and session survive switching.
     if (opener?.isConnected) opener.focus();
     else button?.focus();
@@ -152,20 +154,27 @@
     function present() {
       if (closed || !acquired || !owner.open || shown) return;
       shown = true;
+      slot.setAttribute("data-agpa-view-ready", "");
+      emit("agpa-view-ready");
       lastBounds = bounds();
       resize.observe(slot);
       api
         .show(tabKey, lastBounds)
-        .then((state) => {
+        .then(async (state) => {
           if (closed || !shown) return;
           if (!state || state.crashed || state.webContentsId !== id)
             return fail();
-          return api.elevate?.(tabKey, "pointerdown", true);
+          await api.elevate?.(tabKey, "pointerdown", true);
+          if (closed || !shown) return;
+          owner.removeAttribute("data-agpa-view-preparing");
+          slot.setAttribute("data-agpa-view-shown", "");
         })
         .catch(() => fail());
     }
+    slot.isAcquired = () => acquired && !closed;
     slot.hideView = () => {
       resize.disconnect();
+      owner.removeAttribute("data-agpa-view-preparing");
       if (!shown) return;
       shown = false;
       api.hide(tabKey).catch(() => {});
@@ -245,6 +254,8 @@
       closed = true;
       clearTimeout(timeout);
       resize.disconnect();
+      slot.removeAttribute("data-agpa-view-ready");
+      slot.removeAttribute("data-agpa-view-shown");
       off();
       if (acquired) api.dispose(tabKey).catch(() => {});
     };
@@ -421,7 +432,11 @@
       dialog?.remove();
       create();
     }
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      if (useNative && guest?.isAcquired?.())
+        dialog.setAttribute("data-agpa-view-preparing", "");
+      dialog.showModal();
+    }
     guest.showView?.();
     update();
   }

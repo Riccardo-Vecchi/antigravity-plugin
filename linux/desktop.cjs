@@ -50,7 +50,7 @@ async function desktopWithIcon(choice){
  let backup={version:1,entries:{}};
  try{const info=await fs.stat(backupFile);if(info.size>131072)throw Error('Invalid launcher icon backup.');backup=JSON.parse(await fs.readFile(backupFile,'utf8'));if(backup.version!==1||!backup.entries||typeof backup.entries!=='object')throw Error('Invalid launcher icon backup.');}catch(e){if(e.code!=='ENOENT')throw e;}
  if(!Object.hasOwn(backup.entries,DESKTOP)){
-  const old=iconLine>=0?lines[iconLine].slice(5):null;backup.entries[DESKTOP]=[CURRENT_ICON,LEGACY_ICON].includes(old)?'antigravity':old;
+  const old=iconLine>=0?lines[iconLine].slice(5):null;backup.entries[DESKTOP]=[CURRENT_ICON,LEGACY_ICON,iconPath('antigravity.png'),GEMINI_ICON].includes(old)?'antigravity':old;
   await fs.mkdir(DIRECTORY,{recursive:true,mode:0o700});await atomic(backupFile,JSON.stringify(backup)+'\n',0o600);
  }
  if(execLine>=0){

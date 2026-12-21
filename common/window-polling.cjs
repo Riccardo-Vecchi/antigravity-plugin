@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const ACTIVE_MS = 1500;
+const STEADY_MS = 5000;
 const BACKGROUND_MS = 5000;
 const HIDDEN_PROBE_MS = 15000;
 const CLOSED_MS = 30000;
@@ -72,6 +73,7 @@ function createWindowPolling({
           unwatch();
           retryMs = ACTIVE_MS;
           if (mode === "background") delay = BACKGROUND_MS;
+          else if (mode === "steady") delay = STEADY_MS;
         }
         schedule(pending ? 0 : delay);
         pending = false;

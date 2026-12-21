@@ -10,10 +10,11 @@ const {shouldAutoCapture} = require('./computer-use-checks.cjs');
 const {getPaths} = require('./platform-paths.cjs');
 const run = promisify(execFile);
 const SERVER = 'antigravity-plugin-computer-use';
-const TOOLS = Object.freeze(['get_guide', 'start_session', 'end_session', 'list_windows',
+const MANIFEST_TOOLS = Object.freeze(['get_guide', 'start_session', 'end_session', 'list_windows',
   'launch_app', 'get_window_state', 'click', 'type_text', 'set_value',
   'press_key', 'hotkey', 'scroll', 'drag', 'verify_state']);
-const DESKTOP_TOOLS = Object.freeze([...TOOLS, 'list_apps', 'get_desktop_state', 'move_cursor']);
+const TOOLS = Object.freeze(['apps', 'computer']);
+const DESKTOP_TOOLS = Object.freeze(['apps', 'computer']);
 function toolsFor(scope) {return scope === 'desktop' ? DESKTOP_TOOLS : TOOLS;}
 async function access(value, platform) {
   if (Array.isArray(value)) return {scope: 'apps', apps: await validateApps(value, platform)};
@@ -50,7 +51,7 @@ async function atomic(file, text, previous) {
 function manifest(apps) {
   // JSON is valid YAML. No browser profiles, filesystem tools, arbitrary scripts,
   // full-desktop capture, permission grants or process termination are exposed.
-  return {version: 3, expires_after: '8h', idle_timeout: '30m', allow: {tools: TOOLS},
+  return {version: 3, expires_after: '8h', idle_timeout: '30m', allow: {tools: MANIFEST_TOOLS},
     resources: {apps: apps.map(executable => ({executable, launch: true, windows: 'all'})), desktop: {display: false}}};
 }
 async function validateApps(value, platform = process.platform) {
@@ -143,7 +144,7 @@ function createManager({platform = process.platform, home = os.homedir(), config
     const previousState = await record();
     const previousSkill = await read(skillFile);
     if (previousSkill && previousSkill !== skill && crypto.createHash('sha256').update(previousSkill).digest('hex') !== previousState.skillHash) throw Error('skillConflict');
-    const policy = JSON.stringify(scope === 'apps' ? manifest(apps) : {scope: 'desktop', tools: DESKTOP_TOOLS}, null, 2) + '\n';
+    const policy = JSON.stringify(scope === 'apps' ? manifest(apps) : {scope: 'desktop', tools: DESKTOP_TOOLS, manifestTools: MANIFEST_TOOLS}, null, 2) + '\n';
     // Revoke old connections before changing their scope. Reconnection is explicit.
     await disable();
     stage('skill','Installing agent skill…');
@@ -237,6 +238,15 @@ function createManager({platform = process.platform, home = os.homedir(), config
               if (generation !== jobGeneration) throw Error('setupCancelled');
             }
           });
+          if (platform === 'linux' && adapter.setupHelper && (await environment()).helperInstalled) {
+            await adapter.setupHelper(driverDirectory).catch(() => {});
+            environmentCache = null;
+          }
+          // Prune older managed driver versions after the new release is verified.
+          for (const item of await release.driverDirectories(directory, platform)) {
+            if (item.owned && item.version !== release.VERSION)
+              await fs.rm(item.folder, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}).catch(() => {});
+          }
           protocol = null;
         }
         if (action === 'setup') {
@@ -278,4 +288,4 @@ function createManager({platform = process.platform, home = os.homedir(), config
   }
   return {status, perform, alignInstalledDriver, paths: {directory, driverDirectory, driver, stateFile, policyFile, mcpFile, skillFile}, entry, owned};
 }
-module.exports = {createManager, manifest, validateApps, access, toolsFor, read, atomic, parse, SERVER, TOOLS, DESKTOP_TOOLS};
+module.exports = {createManager, manifest, validateApps, access, toolsFor, read, atomic, parse, SERVER, TOOLS, DESKTOP_TOOLS, MANIFEST_TOOLS};

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.29.0 — 2026-12-21
+
+- Update the reviewed Cua Driver to **0.82.1** (with pinned SHA-256 checksums for all platforms) and migrate Computer Use to the native **packed** MCP surface (`apps` and `computer`), blocking `browser` and `recording` while keeping the granular 14-tool capability manifest in Selected apps mode.
+- Automatically prune older managed `driver-*` folders after a verified driver upgrade (preserving unrecognized/unowned directories) and update the bundled Linux `winrects@cua` GNOME helper when a driver upgrades.
+- Eliminate cold-open and view-switch flickering between Antigravity and Gemini: wait for `api.show()` and `api.elevate()` before exposing the transparent native view slot, keep the dialog invisible (`data-agpa-view-preparing`) while re-opening an already-mounted guest, stop bouncing the origin strip across same-origin Gemini route changes, hide the floating fallback button until the native view is shown, and settle final slot bounds before presenting.
+- Reduce background CPU, daemon RAM, and payload size: switch local CDP discovery from `fetch`/`undici` to built-in `node:http`, slow steady-state polling of healthy attached windows to 5 s while keeping instant event wakeups, deduplicate parent checks in `affectsRegion` during chat streaming, drop `characterData` observation in `i18n.js`, remove dead `__AGContextBudget` references, and shrink the inline Gemini switch button asset from 82 KB (512 px) to 5.5 KB (64 px).
+- Fix a Linux tray sync crash in `sync-tray-icon.py` when a StatusNotifierItem entry has no bus name (restoring live `trayAvailable` icon sync).
+
 ## 1.28.0 — 2026-12-18
 
 - Update Settings integration for Antigravity 2.42.0 by targeting the consolidated `General` page instead of the removed `App` entry across navigation, startup controls, plugin updates, compatibility checks, renderer probes, and MCP state lookup.

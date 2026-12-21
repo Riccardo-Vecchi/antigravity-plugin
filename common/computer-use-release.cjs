@@ -5,8 +5,51 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const VERSION = '0.73.7';
+const VERSION = '0.82.1';
 const ASSETS = Object.freeze({
+  "linux-x64": [
+    "linux-x86_64-binary.tar.gz",
+    "0e9bdfb6d26342e5585c2fd52888de71440f123105d1356f278589f9b80caefd"
+  ],
+  "linux-arm64": [
+    "linux-arm64-binary.tar.gz",
+    "a078777839b883b2c68b47cd62100d964628effc1f5c56f83dd4e775b1e40aef"
+  ],
+  "win32-x64": [
+    "windows-x86_64-binary.zip",
+    "3ce6a9f4efb1c27e9dedda8d80755b294a1d8bcad2e854b58eda574f8c176b82"
+  ],
+  "darwin-arm64": [
+    "darwin-universal-binary.tar.gz",
+    "f9338e9e0e5899f9b979a8e8df51c1f641ef2fdf0ee73fb7f420821c58713434"
+  ],
+  "darwin-x64": [
+    "darwin-universal-binary.tar.gz",
+    "f9338e9e0e5899f9b979a8e8df51c1f641ef2fdf0ee73fb7f420821c58713434"
+  ]
+});
+const DRIVER_RELEASES = [[VERSION, ASSETS], ['0.79.3', {
+  "linux-x64": [
+    "linux-x86_64-binary.tar.gz",
+    "31b8f9d647087e6e6902b486f742610f17c8776c817e365085ddf71525389bb0"
+  ],
+  "linux-arm64": [
+    "linux-arm64-binary.tar.gz",
+    "eaf1479eb9804438527b3f0d614f5dd3b42fc2bce2946177081a31de293334d4"
+  ],
+  "win32-x64": [
+    "windows-x86_64-binary.zip",
+    "667966bce189e6fe86032096f5a632bdc05508064a04062476e77a15aa01c10d"
+  ],
+  "darwin-arm64": [
+    "darwin-universal-binary.tar.gz",
+    "0988f1818c5c0f1be0cb559123842f2721e19a8af76c01ec3bd7a3472c6a44e8"
+  ],
+  "darwin-x64": [
+    "darwin-universal-binary.tar.gz",
+    "0988f1818c5c0f1be0cb559123842f2721e19a8af76c01ec3bd7a3472c6a44e8"
+  ]
+}], ['0.73.7', {
   "linux-x64": [
     "linux-x86_64-binary.tar.gz",
     "dd1fe766084961b7b13117b87321d7fc501ace870eb2d50330ef94921ba1081e"
@@ -27,8 +70,7 @@ const ASSETS = Object.freeze({
     "darwin-universal-binary.tar.gz",
     "5a20e20d1decb87a411edbc9bacc5da3496761abd09033a50fba56fe5876c9b9"
   ]
-});
-const DRIVER_RELEASES = [[VERSION, ASSETS], ['0.73.6', {
+}], ['0.73.6', {
   "linux-x64": [
     "linux-x86_64-binary.tar.gz",
     "9685a512c4c75cbc4701017c948122e9f88f540f59c5b902406809e69761e151"

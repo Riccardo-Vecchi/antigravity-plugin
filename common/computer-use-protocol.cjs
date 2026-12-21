@@ -23,7 +23,7 @@ function probe(runtime, bridge, {desktop = false, onHandshake = () => {}} = {}) 
         if (message.id === 1) { send({jsonrpc: '2.0', method: 'notifications/initialized'}); send({jsonrpc: '2.0', id: 2, method: 'tools/list', params: {}}); }
         if (message.id === 2) {
           const tools = message.result?.tools;
-          if (!Array.isArray(tools) || !tools.some(t => t.name === 'get_window_state') || !tools.some(t => t.name === 'click')) return finish(Error('protocolFailed'));
+          if (!Array.isArray(tools) || !tools.some(t => t.name === 'apps') || !tools.some(t => t.name === 'computer')) return finish(Error('protocolFailed'));
           toolCount = tools.length;
           onHandshake({ok:true,toolCount,checkedAt:new Date().toISOString()});
           if (desktop) send({jsonrpc:'2.0',id:3,method:'tools/call',params:{name:'get_desktop_state',arguments:{max_image_dimension:640}}});

@@ -40,7 +40,6 @@ function readRendererState() {
     regionFilter: globalThis.__AGPAAffectsRegion?.version,
     sidebarLayout: globalThis.__AGPASidebarLayoutVersion,
     nativeMcp: !!globalThis.__AGNativeMcp,
-    legacyContext: !!globalThis.__AGContextBudget,
     switchStyles: !!document.getElementById("agpa-gemini-styles"),
     chromeVersion: document
       .getElementById("agpa-window-chrome-styles")
@@ -71,6 +70,7 @@ function readRendererState() {
 // A toolbar or dialog can be replaced as a whole, including its parent.
 // Inspect only the changed subtrees, never the entire chat transcript.
 function affectsRegion(records, selector) {
+  const seen = records.length > 2 ? new Set() : null;
   function containsRegion(nodes) {
     for (const node of nodes) {
       if (
@@ -82,17 +82,22 @@ function affectsRegion(records, selector) {
     }
     return false;
   }
-  return records.some(
-    ({ target, addedNodes, removedNodes }) =>
-      (target.nodeType === 1 ? target : target.parentElement)?.closest(
-        selector,
-      ) ||
-      containsRegion(addedNodes) ||
-      containsRegion(removedNodes),
-  );
+  for (const { target, addedNodes, removedNodes } of records) {
+    const el = target.nodeType === 1 ? target : target.parentElement;
+    if (el && (!seen || !seen.has(el))) {
+      seen?.add(el);
+      if (el.closest(selector)) return true;
+    }
+    if (
+      (addedNodes.length && containsRegion(addedNodes)) ||
+      (removedNodes.length && containsRegion(removedNodes))
+    )
+      return true;
+  }
+  return false;
 }
 
-const regionFilterVersion = 1;
+const regionFilterVersion = 2;
 module.exports = {
   rendererProbe: `(${readRendererState.toString()})()`,
   regionFilterVersion,

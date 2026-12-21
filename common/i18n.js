@@ -1,7 +1,7 @@
 /* Translation applies only to this integration's controls, never user content. */
 (() => {
  'use strict';
- const VERSION='1.8.5';
+ const VERSION='1.8.6';
  let catalogs=globalThis.__AGPA_TRANSLATIONS__;
  delete globalThis.__AGPA_TRANSLATIONS__;
  if(globalThis.__AGPAI18n?.version===VERSION){globalThis.__AGPAI18n.setCatalogs(catalogs);return;}
@@ -55,7 +55,7 @@
  const localeObserver=new MutationObserver(schedule);localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const controlsObserver=new MutationObserver(records=>{
   if(globalThis.__AGPAAffectsRegion?.(records,'[data-agpa-open-gemini],[data-agpa-gemini],[data-agpa-return-antigravity],.agpa-gemini-tool,.agpa-gemini-state')!==false)schedule();
- });controlsObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-label','title']});
+ });controlsObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','title']});
  window.addEventListener('languagechange',schedule);
  globalThis.__AGPAI18n={version:VERSION,t,set,attrs,adoptGemini,normalize,
   setCatalogs(next){catalogs=next;language=detect();for(const entry of bindings)write(entry);for(const fn of listeners)fn(language);},

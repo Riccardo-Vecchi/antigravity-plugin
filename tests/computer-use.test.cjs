@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
-const {createManager, manifest, validateApps, read, atomic, SERVER, TOOLS, DESKTOP_TOOLS} = require('../common/computer-use.cjs');
+const {createManager, manifest, validateApps, read, atomic, SERVER, TOOLS, DESKTOP_TOOLS, MANIFEST_TOOLS} = require('../common/computer-use.cjs');
 const {lease, filterServerMessage, allowedClientMessage} = require('../common/computer-use-bridge.cjs');
 const {VERSION,ASSETS, downloadVerified} = require('../common/computer-use-release.cjs');
 async function fixture(t, platform = 'linux') {
@@ -23,7 +23,8 @@ test('bounded scope excludes desktop capture, filesystem, browser grants and arb
   assert.equal(value.version, 3); assert.equal(value.resources.desktop.display, false);
   assert.equal(value.expires_after, '8h'); assert.equal(value.idle_timeout, '30m');
   assert.deepEqual(value.resources.apps, [{executable: '/usr/bin/gnome-calculator', launch: true, windows: 'all'}]);
-  for (const tool of ['run_script', 'run_steps', 'get_desktop_state', 'computer_run_command', 'browser_prepare', 'kill_app']) assert.ok(!TOOLS.includes(tool));
+  for (const tool of ['run_script', 'run_steps', 'get_desktop_state', 'computer_run_command', 'browser_prepare', 'kill_app']) assert.ok(!MANIFEST_TOOLS.includes(tool));
+  assert.deepEqual([...TOOLS], ['apps', 'computer']);
 });
 test('connecting preserves unrelated MCP servers and root settings; stopping revokes the lease', async t => {
   const {manager, app} = await fixture(t);
@@ -84,15 +85,19 @@ test('Windows companion uses an absolute PowerShell executable and requires no e
   assert.equal(adapter.powershell({SystemRoot: 'D:\\Windows'}), 'D:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
   assert.equal(adapter.executable, 'cua-driver.exe');
 });
-test('the bridge exposes only the reviewed tools even when a client ignores enabledTools', () => {
-  const message = {id: 2, result: {tools: [{name: 'click'}, {name: 'run_script'}, {name: 'get_desktop_state'}, {name: 'list_apps'}]}};
-  assert.deepEqual(filterServerMessage(message).result.tools, [{name: 'click'}]);
-  assert.equal(message.result.tools.length, 4);
+test('the bridge exposes only the packed apps and computer tools even when a client ignores enabledTools', () => {
+  const message = {id: 2, result: {tools: [{name: 'apps'}, {name: 'computer'}, {name: 'browser'}, {name: 'recording'}, {name: 'run_script'}]}};
+  assert.deepEqual(filterServerMessage(message).result.tools, [{name: 'apps'}, {name: 'computer'}]);
+  assert.equal(message.result.tools.length, 5);
 });
-test('launch commands are exact allowed executables, never shell text, URLs or extra arguments', () => {
-  const request = args => ({method: 'tools/call', params: {name: 'launch_app', arguments: args}});
-  assert.equal(allowedClientMessage(request({name: '/usr/bin/gnome-calculator'}), ['/usr/bin/gnome-calculator']), true);
-  for (const args of [{name: '/bin/sh'}, {name: '/usr/bin/gnome-calculator; echo bad'}, {name: '/usr/bin/gnome-calculator', additional_arguments: ['--something']}, {name: '/usr/bin/gnome-calculator', launch_path: 'anything'}]) assert.equal(allowedClientMessage(request(args), ['/usr/bin/gnome-calculator']), false);
+test('apps launch commands are exact allowed executables, never shell text, URLs or extra arguments', () => {
+  const request = args => ({method: 'tools/call', params: {name: 'apps', arguments: args}});
+  assert.equal(allowedClientMessage(request({}), ['/usr/bin/gnome-calculator']), true);
+  assert.equal(allowedClientMessage(request({select: 42}), ['/usr/bin/gnome-calculator']), true);
+  assert.equal(allowedClientMessage(request({launch: '/usr/bin/gnome-calculator'}), ['/usr/bin/gnome-calculator']), true);
+  for (const args of [{launch: '/bin/sh'}, {launch: '/usr/bin/gnome-calculator; echo bad'}, {launch: '/usr/bin/gnome-calculator', extra: true}, {select: -1}, {select: '42'}]) assert.equal(allowedClientMessage(request(args), ['/usr/bin/gnome-calculator']), false);
+  assert.equal(allowedClientMessage({method: 'tools/call', params: {name: 'browser'}}), false);
+  assert.equal(allowedClientMessage({method: 'tools/call', params: {name: 'recording'}}), false);
   assert.equal(allowedClientMessage({method: 'tools/call', params: {name: 'run_script'}}), false);
 });
 test('locally edited owned skills are not overwritten on reconnection', async t => {
@@ -138,12 +143,14 @@ test('entire desktop is an explicit independent scope and can switch back to sel
   assert.equal(scoped.scope, 'apps');assert.deepEqual(scoped.apps, [app]);
   assert.equal(JSON.parse(await read(manager.paths.policyFile)).resources.desktop.display, false);
 });
-test('desktop tools are exposed only for entire-desktop sessions while code and file tools remain excluded', () => {
-  const message = {result: {tools: [{name: 'get_desktop_state'}, {name: 'list_apps'}, {name: 'click'}, {name: 'run_script'}, {name: 'file_read'}]}};
-  assert.deepEqual(filterServerMessage(message, 'desktop').result.tools.map(t => t.name), ['get_desktop_state','list_apps','click']);
-  assert.deepEqual(filterServerMessage(message, 'apps').result.tools.map(t => t.name), ['click']);
+test('desktop capture probe is permitted only in entire-desktop sessions while browser, recording, code and file tools remain excluded', () => {
+  const message = {result: {tools: [{name: 'apps'}, {name: 'computer'}, {name: 'browser'}, {name: 'recording'}, {name: 'run_script'}, {name: 'file_read'}]}};
+  assert.deepEqual(filterServerMessage(message, 'desktop').result.tools.map(t => t.name), ['apps','computer']);
+  assert.deepEqual(filterServerMessage(message, 'apps').result.tools.map(t => t.name), ['apps','computer']);
   assert.equal(allowedClientMessage({method:'tools/call',params:{name:'get_desktop_state'}}, [], 'linux', 'desktop'), true);
   assert.equal(allowedClientMessage({method:'tools/call',params:{name:'get_desktop_state'}}, [], 'linux', 'apps'), false);
+  assert.equal(allowedClientMessage({method:'tools/call',params:{name:'browser'}}, [], 'linux', 'desktop'), false);
+  assert.equal(allowedClientMessage({method:'tools/call',params:{name:'recording'}}, [], 'linux', 'desktop'), false);
 });
 test('Stop cancels setup during download and cannot connect afterwards', async t => {
   const {manager: existing, root} = await fixture(t);

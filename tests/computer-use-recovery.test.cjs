@@ -82,7 +82,7 @@ test('reset refuses unowned driver folders, missing receipts and directory symli
 });
 test('screen diagnostic discards image data and normal checks never request capture',async t=>{
  const {root}=await fixture(t);const fake=path.join(root,'fake-mcp.cjs');
- await fs.writeFile(fake,`const readline=require('node:readline');let capture=false;readline.createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(!m.id)return;let result={};if(m.id===2)result={tools:[{name:'get_window_state'},{name:'click'},{name:'get_desktop_state'}]};if(m.id===3){capture=true;result={content:[{type:'image',data:'private-pixels',mimeType:'image/png'}]};}process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`);
+ await fs.writeFile(fake,`const readline=require('node:readline');let capture=false;readline.createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(!m.id)return;let result={};if(m.id===2)result={tools:[{name:'apps'},{name:'computer'}]};if(m.id===3){capture=true;result={content:[{type:'image',data:'private-pixels',mimeType:'image/png'}]};}process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`);
  const {probe}=require('../common/computer-use-protocol.cjs');
  const protocol=await probe(process.execPath,fake);assert.equal(protocol.ok,true);assert.equal(protocol.desktop,undefined);
  const captured=await probe(process.execPath,fake,{desktop:true});assert.equal(captured.desktop.ok,true);assert.ok(!JSON.stringify(captured).includes('private-pixels'));
@@ -166,4 +166,55 @@ test('automatic alignment only downloads for enabled Computer use and keeps its 
  assert.equal(state.driverVersion, version);
  assert.equal(state.enabled, true);
  assert.deepEqual(await Promise.all(files.map(file => fs.readFile(file, 'utf8'))), saved);
+});
+
+test('verified driver upgrade prunes older owned driver folders and preserves unowned folders', async t => {
+ const crypto = require('node:crypto');
+ const oldVersion = '0.52.9';
+ const previousHashes = {
+  x64: 'f20c3d3b468778d03ec25bef32a40be2b83b3ef8961cf7816295acdbcf5ff273',
+  arm64: 'b3c1be792b132b9af8a0b3f54e9d2e3edab74860d27c1ed539f4907d111daf0a',
+ };
+ const release = require('../common/computer-use-release.cjs');
+ const payload = Buffer.from('mock-archive-' + VERSION);
+ const originalAsset = release.ASSETS[`linux-${process.arch}`];
+ const origHash = originalAsset[1];
+ originalAsset[1] = crypto.createHash('sha256').update(payload).digest('hex');
+ t.after(() => { originalAsset[1] = origHash; });
+ const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'agpa-cu-prune-')));
+ t.after(() => fs.rm(root, {recursive: true, force: true}));
+ const adapter = {
+  executable: 'cua-driver',
+  environment: async () => ({session: 'x11', environment: {}, needsHelper: false}),
+  defaultApps: async () => [],
+  extract: async (_archive, target) => {
+   const bin = path.join(target, 'cua-driver');
+   await fs.writeFile(bin, `#!/bin/sh\necho "cua-driver ${VERSION}"\n`, {mode: 0o700});
+  },
+ };
+ const manager = createManager({
+  platform: 'linux',
+  home: root,
+  configDir: path.join(root, 'plugin'),
+  adapter,
+  fetcher: async () => new Response(payload),
+ });
+ const oldDir = path.join(manager.paths.directory, 'driver-' + oldVersion);
+ await fs.mkdir(oldDir, {recursive: true});
+ await fs.writeFile(path.join(oldDir, 'cua-driver'), 'old', {mode: 0o700});
+ await fs.writeFile(path.join(oldDir, 'receipt.json'), JSON.stringify({version: oldVersion, sha256: previousHashes[process.arch]}));
+ const unownedDir = path.join(manager.paths.directory, 'driver-0.46.1');
+ await fs.mkdir(unownedDir, {recursive: true});
+ await fs.writeFile(path.join(unownedDir, 'receipt.json'), JSON.stringify({version: '0.46.1', sha256: 'unowned'}));
+
+ await manager.perform('install', true);
+ let state = await manager.status();
+ while (state.operation) {
+  await new Promise(resolve => setTimeout(resolve, 20));
+  state = await manager.status();
+ }
+ assert.equal(state.error, null);
+ assert.equal(state.driverVersion, VERSION);
+ await assert.rejects(() => fs.stat(oldDir), {code: 'ENOENT'});
+ assert.ok((await fs.stat(unownedDir)).isDirectory());
 });

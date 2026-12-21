@@ -1,7 +1,7 @@
 /* Layout extension for the existing Gemini guest; no session or native API bridge. */
 (() => {
   'use strict';
-  const VERSION='1.2.8';
+  const VERSION='1.2.9';
   const i18n=globalThis.__AGPAI18n;
   const externalURL=globalThis.__AGPA_EXTERNAL_URL__;delete globalThis.__AGPA_EXTERNAL_URL__;
   const icon=globalThis.__AGPA_INLINE_ICON__;
@@ -23,7 +23,8 @@
     .agpa-gemini-window-chrome {display:flex;order:-2;flex:none;justify-content:flex-end;height:46px;background:var(--background,#111);-webkit-app-region:drag}
     .agpa-gemini-window-controls {position:static!important;z-index:auto!important}
     .agpa-gemini-fallback {position:absolute;top:calc(var(--agpa-window-chrome-height,0px) + 12px);right:16px;z-index:10}
-    .agpa-gemini-fallback[hidden] {display:none!important}
+    .agpa-gemini-fallback[hidden],
+    .agpa-gemini:has([data-agpa-gemini-view]:not([data-agpa-view-shown])) > .agpa-gemini-fallback {display:none!important}
   `;
   document.head.append(css);
   const fallback=document.createElement('button');

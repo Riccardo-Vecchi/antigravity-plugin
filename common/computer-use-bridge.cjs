@@ -79,11 +79,18 @@ function filterServerMessage(message, scope) {
 }
 function allowedClientMessage(message, apps = [], platform = process.platform, scope = 'apps') {
   if (message.method !== 'tools/call') return true;
-  if (!toolsFor(scope).includes(message.params?.name)) return false;
-  if (message.params.name !== 'launch_app') return true;
-  const args = message.params.arguments;
-  if (!args || Object.keys(args).some(key => !['name', 'session'].includes(key)) || typeof args.name !== 'string') return false;
-  if (scope === 'desktop') return args.name.length > 0 && args.name.length < 4096 && !/[\x00-\x1f;&|`$<>]/.test(args.name);
-  return apps.some(app => platform === 'win32' ? app.toLowerCase() === args.name.toLowerCase() : app === args.name);
+  const name = message.params?.name;
+  // Allow the desktop capture health probe in desktop scope only; never expose it in tools/list.
+  if (scope === 'desktop' && name === 'get_desktop_state') return true;
+  if (!toolsFor(scope).includes(name)) return false;
+  if (name !== 'apps') return true;
+  const args = message.params.arguments === undefined ? {} : message.params.arguments;
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return false;
+  if (Object.keys(args).some(key => !['select', 'launch'].includes(key))) return false;
+  if (args.select !== undefined && (!Number.isSafeInteger(args.select) || args.select < 1)) return false;
+  if (args.launch === undefined) return true;
+  if (typeof args.launch !== 'string') return false;
+  if (scope === 'desktop') return args.launch.length > 0 && args.launch.length < 4096 && !/[\x00-\x1f;&|`$<>]/.test(args.launch);
+  return apps.some(app => platform === 'win32' ? app.toLowerCase() === args.launch.toLowerCase() : app === args.launch);
 }
 module.exports = {lease, filterServerMessage, allowedClientMessage};

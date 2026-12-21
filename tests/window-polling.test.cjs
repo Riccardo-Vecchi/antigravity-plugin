@@ -58,6 +58,9 @@ test("closed app uses bounded backoff and wakes on launch, then releases the wat
   await f.tick();
   assert.equal(f.watcher(), null);
   assert.equal(f.delay(), 5000);
+  mode = "steady";
+  await f.tick();
+  assert.equal(f.delay(), 5000);
   mode = "active";
   f.polling.wake();
   assert.equal(f.delay(), 0);

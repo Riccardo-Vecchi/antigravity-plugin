@@ -2,6 +2,7 @@
 "use strict";
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
+const http = require("node:http");
 const path = require("node:path");
 const BASE = __dirname;
 const {
@@ -346,6 +347,7 @@ class Client {
           this.contexts.clear();
           this.origin = null;
           this.hidden = false;
+          this.initialized = false;
           this.wake();
         }
         if (m.method === "Page.windowOpen" && this.hidden) this.wake();
@@ -540,8 +542,6 @@ class Client {
         await this.evaluate(
           `globalThis.__AGPA_TEAMWORK_ICON__=${JSON.stringify(LAB_ICONS.teamwork)};globalThis.__AGPA_SWARM_FACTORY__=${createSwarmBridge.toString()};globalThis.__AGPA_MODEL_CONTROLS__={selectionFor:${modelControlRules.selectionFor.toString()},optionsFor:${modelControlRules.optionsFor.toString()},layoutFor:${modelControlRules.layoutFor.toString()}};\n${MODEL_CONTROLS}`,
         );
-      if (data.legacyContext)
-        await this.evaluate("globalThis.__AGContextBudget?.destroy()");
       if (installed.teamworkBadge !== versions.teamworkBadge)
         await this.evaluate(
           `(()=>{const module={exports:{}};${TEAMWORK_BADGE_CJS};globalThis.__AGPA_TEAMWORK_BADGE__=module.exports;})();\n${TEAMWORK_BADGE}`,
@@ -579,7 +579,7 @@ class Client {
    document.querySelector('[data-agpa-gemini][open]')?.close();
    globalThis.__AGHeaderPlacement?.destroy();
    globalThis.__AGLibrary?.destroy();globalThis.__AGWorkspace?.destroy();
-   globalThis.__AGContextBudget?.destroy();globalThis.__AGTeamworkBadge?.destroy();globalThis.__AGCompanion?.destroy();globalThis.__AGModelControls?.destroy();globalThis.__AGModelUI?.destroy();globalThis.__AGComputerUse?.destroy();
+   globalThis.__AGTeamworkBadge?.destroy();globalThis.__AGCompanion?.destroy();globalThis.__AGModelControls?.destroy();globalThis.__AGModelUI?.destroy();globalThis.__AGComputerUse?.destroy();
    globalThis.__AGSettingsNavigation?.destroy();globalThis.__AGNativeMcp?.destroy();globalThis.__AGAppSettings?.destroy();globalThis.__AGShortcuts?.destroy();
    await globalThis.__AGGeminiInline?.destroy();
    globalThis.__AGProjectAppearance?.destroy();globalThis.__AGProjectPresentation?.destroy();
@@ -998,7 +998,7 @@ class Client {
     this.geminiLinks = null;
     try {
       await this.evaluate(
-        '(async()=>{document.getElementById("agpa-window-chrome-styles")?.remove();globalThis.__AGLibrary?.destroy();globalThis.__AGWorkspace?.destroy();globalThis.__AGContextBudget?.destroy();globalThis.__AGTeamworkBadge?.destroy();globalThis.__AGModelControls?.destroy();globalThis.__AGModelUI?.destroy();globalThis.__AGCompanion?.destroy();globalThis.__AGPluginUpdates?.destroy();globalThis.__AGComputerUse?.destroy();globalThis.__AGSettingsNavigation?.destroy();globalThis.__AGNativeMcp?.destroy();globalThis.__AGAppSettings?.destroy();globalThis.__AGShortcuts?.destroy();await globalThis.__AGGeminiInline?.destroy();globalThis.__AGHeaderPlacement?.destroy();globalThis.__AGGeminiSwitch?.destroy();if(!globalThis.__AGGeminiSwitch)globalThis.__AGGeminiOrigin?.destroy();if(!globalThis.__AGGeminiSwitch)document.getElementById("agpa-gemini-styles")?.remove();globalThis.__AGProjectAppearance?.destroy();globalThis.__AGProjectPresentation?.destroy();globalThis.__AGPAI18n?.destroy();})()',
+        '(async()=>{document.getElementById("agpa-window-chrome-styles")?.remove();globalThis.__AGLibrary?.destroy();globalThis.__AGWorkspace?.destroy();globalThis.__AGTeamworkBadge?.destroy();globalThis.__AGModelControls?.destroy();globalThis.__AGModelUI?.destroy();globalThis.__AGCompanion?.destroy();globalThis.__AGPluginUpdates?.destroy();globalThis.__AGComputerUse?.destroy();globalThis.__AGSettingsNavigation?.destroy();globalThis.__AGNativeMcp?.destroy();globalThis.__AGAppSettings?.destroy();globalThis.__AGShortcuts?.destroy();await globalThis.__AGGeminiInline?.destroy();globalThis.__AGHeaderPlacement?.destroy();globalThis.__AGGeminiSwitch?.destroy();if(!globalThis.__AGGeminiSwitch)globalThis.__AGGeminiOrigin?.destroy();if(!globalThis.__AGGeminiSwitch)document.getElementById("agpa-gemini-styles")?.remove();globalThis.__AGProjectAppearance?.destroy();globalThis.__AGProjectPresentation?.destroy();globalThis.__AGPAI18n?.destroy();})()',
       );
     } catch {}
     this.connection?.close();
@@ -1007,16 +1007,41 @@ class Client {
 async function companionState() {
   return companion.snapshot();
 }
+function loopbackJson(port, pathname, timeoutMs = 2000) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(
+      { host: "127.0.0.1", port: Number(port), path: pathname, agent: false },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(Error("Antigravity debugging endpoint unavailable."));
+        }
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          body += chunk;
+          if (body.length > 4 * 1024 * 1024)
+            req.destroy(Error("Response too large."));
+        });
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+    req.setTimeout(timeoutMs, () => req.destroy(Error("Request timed out.")));
+    req.on("error", reject);
+  });
+}
 async function discover() {
   const contents = await fsp.readFile(PORT_PATH, "utf8");
   const port = contents.split("\n")[0];
   if (!/^\d{2,5}$/.test(port) || Number(port) > 65535)
     throw Error("Invalid debugging port.");
-  const res = await fetch(`http://127.0.0.1:${port}/json/list`, {
-    signal: AbortSignal.timeout(2000),
-  });
-  if (!res.ok) throw Error("Antigravity debugging endpoint unavailable.");
-  const data = await res.json();
+  const data = await loopbackJson(port, "/json/list");
   return data
     .filter((t) => nativePageTarget(t, port))
     .map((t) => ({ ...t, key: `${port}:${t.id}` }));
@@ -1074,6 +1099,14 @@ async function poll() {
     // A live endpoint without any windows can be between launches.
     if (targets.length && targets.every((t) => clients.get(t.key)?.hidden))
       return "background";
+    if (
+      targets.length &&
+      targets.every((t) => {
+        const client = clients.get(t.key);
+        return client?.initialized && client.origin;
+      })
+    )
+      return "steady";
     return "active";
   } catch (error) {
     if (

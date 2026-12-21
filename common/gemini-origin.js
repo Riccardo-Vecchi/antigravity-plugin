@@ -4,7 +4,7 @@
  */
 (() => {
   "use strict";
-  const VERSION = "1.1.5";
+  const VERSION = "1.1.6";
   if (globalThis.__AGGeminiOrigin?.version === VERSION) return;
   globalThis.__AGGeminiOrigin?.destroy();
   const classify = globalThis.__AGPAClassifyGuestURL;
@@ -170,7 +170,10 @@
   };
   document.addEventListener("keydown", forwardEditShortcut, true);
   function paint() {
-    strip.hidden = identity.trusted;
+    const waitingNative =
+      guest?.hasAttribute?.("data-agpa-gemini-view") &&
+      !guest.hasAttribute("data-agpa-view-ready");
+    strip.hidden = identity.trusted && !waitingNative;
     label.textContent = i18n.t(identity.label);
     origin.textContent = identity.origin || i18n.t("Origin unavailable");
     origin.title = identity.origin;
@@ -229,13 +232,16 @@
     };
     on("context-menu", openEditMenu);
     on("focus", close);
+    on("agpa-view-ready", paint);
     on("did-start-navigation", (event) => {
       if (event.isMainFrame !== true) return;
       // Show prospective destinations immediately; hide only after a committed
-      // main-frame navigation confirms the actual Gemini origin.
+      // main-frame navigation confirms the actual Gemini origin. Keep an already
+      // committed Gemini session quiet across same-origin route changes.
       closeEditMenu();
-      identity = classify(event.url);
-      if (identity.trusted) identity = classify(null);
+      const nextIdentity = classify(event.url);
+      if (identity.trusted && nextIdentity.trusted) return;
+      identity = nextIdentity.trusted ? classify(null) : nextIdentity;
       paint();
     });
     for (const name of [

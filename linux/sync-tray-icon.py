@@ -40,8 +40,11 @@ if choice == '--restore':
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 def call(service, obj, interface, method, signature, args):
-    return bus.call_sync(service, obj, interface, method, GLib.Variant(signature, args), None,
-                         Gio.DBusCallFlags.NONE, 1500, None).unpack()
+    result = bus.call_sync(service, obj, interface, method, GLib.Variant(signature, args), None,
+                           Gio.DBusCallFlags.NONE, 1500, None)
+    if result is None:
+        raise GLib.Error('DBus call returned no value')
+    return result.unpack()
 try:
     entries = call('org.kde.StatusNotifierWatcher', '/StatusNotifierWatcher',
                    'org.freedesktop.DBus.Properties', 'Get', '(ss)',
@@ -50,9 +53,11 @@ except GLib.Error:
     print(json.dumps({'available': False, 'changed': False})); raise SystemExit(0)
 ids = set()
 for entry in entries:
+    if entry.startswith('/'): continue
     if '@' in entry: service, obj = entry.split('@', 1)
     elif '/' in entry: service, rest = entry.split('/', 1); obj = '/' + rest
     else: service, obj = entry, '/StatusNotifierItem'
+    if not service: continue
     try:
         props = call(service, obj, 'org.freedesktop.DBus.Properties', 'GetAll', '(s)',
                      ('org.kde.StatusNotifierItem',))[0]
