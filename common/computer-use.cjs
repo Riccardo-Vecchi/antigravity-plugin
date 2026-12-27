@@ -10,9 +10,9 @@ const {shouldAutoCapture} = require('./computer-use-checks.cjs');
 const {getPaths} = require('./platform-paths.cjs');
 const run = promisify(execFile);
 const SERVER = 'antigravity-plugin-computer-use';
-const MANIFEST_TOOLS = Object.freeze(['get_guide', 'start_session', 'end_session', 'list_windows',
+const MANIFEST_TOOLS = Object.freeze(['start_session', 'end_session', 'list_windows',
   'launch_app', 'get_window_state', 'click', 'type_text', 'set_value',
-  'press_key', 'hotkey', 'scroll', 'drag', 'verify_state']);
+  'press_key', 'scroll', 'drag']);
 const TOOLS = Object.freeze(['apps', 'computer']);
 const DESKTOP_TOOLS = Object.freeze(['apps', 'computer']);
 function toolsFor(scope) {return scope === 'desktop' ? DESKTOP_TOOLS : TOOLS;}

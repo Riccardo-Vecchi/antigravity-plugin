@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.30.0 — 2026-12-27
+
+- Update the reviewed Cua Driver to **0.87.0** with pinned SHA-256 checksums for Linux (`x64`, `arm64`), Windows (`x64`), and macOS (universal), bringing native Wayland enabled by default on verified compositors, portal video capture in Linux releases, GPU-scaled and JPEG desktop screenshots, the unified cursor overlay core, and updated `winrects@cua` v14 GNOME helper support (`GetKeyboard` and popup window flags).
+- Update Linux driver extraction to drop the removed standalone `cua-cursor-theme` binary (now integrated directly into `cua-driver`).
+- Align the Selected apps capability manifest (`MANIFEST_TOOLS`) with Cua Driver 0.87.0's consolidated tool registry by removing the retired `get_guide`, `hotkey`, and `verify_state` entries (11 reviewed underlying GUI operations).
+
 ## 1.29.0 — 2026-12-21
 
 - Update the reviewed Cua Driver to **0.82.1** (with pinned SHA-256 checksums for all platforms) and migrate Computer Use to the native **packed** MCP surface (`apps` and `computer`), blocking `browser` and `recording` while keeping the granular 14-tool capability manifest in Selected apps mode.

@@ -5,8 +5,30 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const VERSION = '0.82.1';
+const VERSION = '0.87.0';
 const ASSETS = Object.freeze({
+  "linux-x64": [
+    "linux-x86_64-binary.tar.gz",
+    "80206d5a4573f9f8ed033dcadb5b2ceb35fc0b74bfd3074756f609b5c8bed131"
+  ],
+  "linux-arm64": [
+    "linux-arm64-binary.tar.gz",
+    "3891e5b76ecb86f8247401942aecf3a82b31945206a0191abf8e8754fc104003"
+  ],
+  "win32-x64": [
+    "windows-x86_64-binary.zip",
+    "5a0ceb799f8d7660f9479e47ade86c0c8b255886147d075bcec2581b87d63f78"
+  ],
+  "darwin-arm64": [
+    "darwin-universal-binary.tar.gz",
+    "e76bb4bda0a75246a23b89bf8145975d622545f9a0c79b6e00ef2eba7d34a24d"
+  ],
+  "darwin-x64": [
+    "darwin-universal-binary.tar.gz",
+    "e76bb4bda0a75246a23b89bf8145975d622545f9a0c79b6e00ef2eba7d34a24d"
+  ]
+});
+const DRIVER_RELEASES = [[VERSION, ASSETS], ['0.82.1', {
   "linux-x64": [
     "linux-x86_64-binary.tar.gz",
     "0e9bdfb6d26342e5585c2fd52888de71440f123105d1356f278589f9b80caefd"
@@ -27,8 +49,7 @@ const ASSETS = Object.freeze({
     "darwin-universal-binary.tar.gz",
     "f9338e9e0e5899f9b979a8e8df51c1f641ef2fdf0ee73fb7f420821c58713434"
   ]
-});
-const DRIVER_RELEASES = [[VERSION, ASSETS], ['0.79.3', {
+}], ['0.79.3', {
   "linux-x64": [
     "linux-x86_64-binary.tar.gz",
     "31b8f9d647087e6e6902b486f742610f17c8776c817e365085ddf71525389bb0"

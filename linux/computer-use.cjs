@@ -16,14 +16,14 @@ function helperStatus(installed, output = '', failure = '') {
 
 async function extract(archive, target) {
   // Read exact, reviewed regular members; never extract archive paths or links.
-  const members = ['cua-driver', 'cua-cursor-theme', 'wayland-helper/install.sh',
+  const members = ['cua-driver', 'wayland-helper/install.sh',
     'wayland-helper/README.md', 'wayland-helper/winrects@cua/metadata.json',
     'wayland-helper/winrects@cua/extension.js'];
   for (const member of members) {
     const {stdout} = await run('/usr/bin/tar', ['-xOzf', archive, '--', member], {encoding: 'buffer', maxBuffer: 180 * 1024 * 1024, timeout: 45000});
     const destination = path.join(target, member);
     await fs.mkdir(path.dirname(destination), {recursive: true, mode: 0o700});
-    await fs.writeFile(destination, stdout, {mode: member.endsWith('cua-driver') || member.endsWith('cua-cursor-theme') || member.endsWith('.sh') ? 0o700 : 0o600});
+    await fs.writeFile(destination, stdout, {mode: member.endsWith('cua-driver') || member.endsWith('.sh') ? 0o700 : 0o600});
   }
 }
 // User services may start before the graphical login imports its environment.
